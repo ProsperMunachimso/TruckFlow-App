@@ -24,6 +24,8 @@ import com.griffith.truckflowapp.screens.TrackShipmentScreen
 import com.griffith.truckflowapp.ui.theme.TruckFlowAppTheme
 import com.griffith.truckflowapp.screens.TruckOwnerDashboardScreen
 import androidx.compose.ui.platform.LocalContext
+import com.griffith.truckflowapp.screens.AddTruckScreen
+import com.griffith.truckflowapp.screens.MyTrucksScreen
 
 // This class is for starting the application and setting up the main layout.
 // I used a single Activity with Compose Navigation to manage the different screens.
@@ -143,7 +145,6 @@ fun TruckFlowApp(modifier: Modifier = Modifier) {
             val bookingId = backStackEntry.arguments
                 ?.getString(NavRoutes.TRACK_SHIPMENT_ARG)
                 ?: ""
-
             TrackShipmentScreen(
                 bookingId = bookingId,
 
@@ -157,12 +158,10 @@ fun TruckFlowApp(modifier: Modifier = Modifier) {
         // This route displays the client's upcoming and past bookings.
         composable(NavRoutes.MY_BOOKINGS) {
             MyBookingsScreen(
-
                 // Return to the client dashboard.
                 onNavigateBack = {
                     navController.popBackStack()
                 },
-
                 // Open the tracking screen for the selected booking.
                 onNavigateToTrackShipment = { bookingId ->
                     navController.navigate(
@@ -185,30 +184,48 @@ fun TruckFlowApp(modifier: Modifier = Modifier) {
 
                 // Displays a message when Add New Truck is clicked.
                 onNavigateToAddTruck = {
-                    android.widget.Toast.makeText(
-                        context,
-                        "Add Truck screen coming next",
-                        android.widget.Toast.LENGTH_SHORT
-                    ).show()
+                    navController.navigate(NavRoutes.ADD_TRUCK)
+//                    android.widget.Toast.makeText(
+//                        context,
+//                        "Add Truck screen coming next",
+//                        android.widget.Toast.LENGTH_SHORT
+//                    ).show()
                 },
 
                 // Displays a message when View My Trucks is clicked.
                 onNavigateToMyTrucks = {
-                    android.widget.Toast.makeText(
-                        context,
-                        "My Trucks screen coming soon",
-                        android.widget.Toast.LENGTH_SHORT
-                    ).show()
+                    navController.navigate(NavRoutes.MY_TRUCKS)
+//                    android.widget.Toast.makeText(
+//                        context,
+//                        "My Trucks screen coming soon",
+//                        android.widget.Toast.LENGTH_SHORT
+//                    ).show()
                 },
 
                 // Displays a message when Booking Requests is clicked.
                 onNavigateToBookingRequests = {
                     android.widget.Toast.makeText(
                         context,
-                        "Booking Requests screen coming soon",
+                        "Booking Requests screen coming in Milestone 3",
                         android.widget.Toast.LENGTH_SHORT
                     ).show()
                 }
+            )
+        }
+
+        // This route opens the Add Truck screen.
+        // I use popBackStack() to return to the Truck Owner dashboard.
+        composable(NavRoutes.ADD_TRUCK) {
+            AddTruckScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        // This route opens the My Trucks screen.
+        // I use popBackStack() to return to the Truck Owner dashboard.
+        composable(NavRoutes.MY_TRUCKS) {
+            MyTrucksScreen(
+                onNavigateBack = { navController.popBackStack() }
             )
         }
 

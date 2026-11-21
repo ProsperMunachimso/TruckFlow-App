@@ -6,6 +6,8 @@ object NavRoutes {
     const val CREATE_BOOKING = "create_booking"
     const val MY_BOOKINGS = "my_bookings"
     const val OWNER_DASHBOARD = "owner_dashboard"
+    const val ADD_TRUCK = "add_truck"
+    const val MY_TRUCKS = "my_trucks"
 
     // Added a route with a booking ID path argument. The pattern is used by NavHost,
     const val TRACK_SHIPMENT_PATTERN = "track_shipment/{bookingId}"

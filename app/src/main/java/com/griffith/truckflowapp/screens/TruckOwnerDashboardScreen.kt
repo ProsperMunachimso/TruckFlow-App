@@ -256,18 +256,6 @@ fun TruckOwnerDashboardScreen(
             items(trucks) { truck ->
                 TruckPreviewCard(truck = truck)
             }
-
-            // This button opens the full truck management screen.
-            item {
-                OutlinedButton(
-                    onClick = onNavigateToMyTrucks,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 24.dp)
-                ) {
-                    Text("Manage All Trucks")
-                }
-            }
         }
     }
 }
