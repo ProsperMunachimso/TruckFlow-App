@@ -72,7 +72,7 @@ fun TruckFlowAppTheme(
 
         // I use the light sensor to switch to dark mode below 100 lux.
         // If no reading is available, the app follows the system theme.
-        ThemeMode.AUTO_AMBIENT -> lux?.let { it < 100f } ?: systemDark
+        ThemeMode.AUTO_AMBIENT -> lux?.let { it < 30f } ?: systemDark
     }
 
     // This selects the appropriate colour scheme.
