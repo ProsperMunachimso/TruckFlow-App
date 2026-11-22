@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.griffith.truckflowapp.model.BookingStatus
 import com.griffith.truckflowapp.model.RecentBooking
 import com.griffith.truckflowapp.screens.components.BookingStatusChip
+import com.griffith.truckflowapp.screens.components.RefreshHeader
 
 // This enum class is for defining the two tabs on the My Bookings screen.
 enum class BookingTab(val title: String) {
@@ -126,6 +127,15 @@ fun MyBookingsScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
+
+            // I use RefreshHeader to display the booking heading and shake feedback.
+            RefreshHeader(
+                title = "My Bookings",
+                subtitle = "All your shipments in one place.",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            )
 
             // I used TabRow to let users switch between upcoming and past bookings.
             // Each tab also displays the number of bookings.

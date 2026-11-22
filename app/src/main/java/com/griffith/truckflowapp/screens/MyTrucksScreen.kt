@@ -1,4 +1,3 @@
-
 package com.griffith.truckflowapp.screens
 
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.griffith.truckflowapp.data.MockTruckRepository
 import com.griffith.truckflowapp.model.Truck
+import com.griffith.truckflowapp.screens.components.RefreshHeader
 import com.griffith.truckflowapp.ui.theme.SuccessGreen
 
 // This screen displays all the trucks added by the owner.
@@ -126,21 +126,14 @@ fun MyTrucksScreen(
             ) {
 
                 // This header displays the total number of trucks.
+                // This displays the truck count and last refresh time.
+                // I use RefreshHeader to show feedback when the device is shaken.
                 item {
-                    Column {
-                        Text(
-                            // I use trucks.size so the count updates when a truck is added.
-                            text = "${trucks.size} truck${if (trucks.size == 1) "" else "s"} in your fleet",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-
-                        Text(
-                            text = "Toggle availability to control which trucks clients can book.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    RefreshHeader(
+                        title = "My Trucks",
+                        subtitle = "${trucks.size} truck${if (trucks.size == 1) "" else "s"} in your fleet",
+                        modifier = Modifier.padding(top = 16.dp)
+                    )
                 }
 
                 // I loop through the truck list and create a card for each truck.
