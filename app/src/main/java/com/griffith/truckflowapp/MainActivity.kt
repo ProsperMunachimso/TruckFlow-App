@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
@@ -26,36 +28,63 @@ import com.griffith.truckflowapp.screens.TruckOwnerDashboardScreen
 import androidx.compose.ui.platform.LocalContext
 import com.griffith.truckflowapp.screens.AddTruckScreen
 import com.griffith.truckflowapp.screens.MyTrucksScreen
+import com.griffith.truckflowapp.ui.theme.ThemeMode
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 // This class is for starting the application and setting up the main layout.
 // I used a single Activity with Compose Navigation to manage the different screens.
+
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        // I used enableEdgeToEdge to allow the app to draw behind the system bars.
+        // I use enableEdgeToEdge to allow the app to draw behind the system bars.
         enableEdgeToEdge()
 
-        // setContent allows me to build the app's interface using Jetpack Compose.
+        // This sets up the application's interface using Jetpack Compose.
         setContent {
-
-            // I used TruckFlowAppTheme to keep the colours consistent across screens.
-            TruckFlowAppTheme {
-
+            // I keep the selected theme here so it stays the same
+            // when the user navigates between different screens.
+            var themeMode by remember {
+                mutableStateOf(ThemeMode.SYSTEM)
+            }
+            // This applies the selected theme throughout TruckFlow.
+            TruckFlowAppTheme(themeMode = themeMode) {
                 // Scaffold provides the main layout for the application.
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    TruckFlowApp(modifier = Modifier.padding(innerPadding))
+
+                    TruckFlowApp(
+                        themeMode = themeMode,
+                        // I use this function to switch between the four theme modes.
+                        onCycleThemeMode = {
+
+                            // This cycles through System, Light, Dark and Ambient.
+                            themeMode = when (themeMode) {
+                                ThemeMode.SYSTEM -> ThemeMode.LIGHT
+                                ThemeMode.LIGHT -> ThemeMode.DARK
+                                ThemeMode.DARK -> ThemeMode.AUTO_AMBIENT
+                                ThemeMode.AUTO_AMBIENT -> ThemeMode.SYSTEM
+                            }
+                        },
+                        modifier = Modifier.padding(innerPadding)
+                    )
                 }
             }
         }
     }
 }
 
+
 // This function is for managing navigation between the different screens.
 // I separated it from MainActivity to keep the navigation code organised.
+// I also pass the selected theme to the Role Selection screen.
 @Composable
-fun TruckFlowApp(modifier: Modifier = Modifier) {
+fun TruckFlowApp(
+    themeMode: ThemeMode,
+    onCycleThemeMode: () -> Unit,
+    modifier: Modifier = Modifier
+) {
 
     // I used rememberNavController to manage navigation and the back stack.
     val navController = rememberNavController()
@@ -69,17 +98,26 @@ fun TruckFlowApp(modifier: Modifier = Modifier) {
     ) {
 
         // This route displays the role selection screen.
+        // I pass the current theme and the function used to change it.
         composable(NavRoutes.ROLE_SELECTION) {
             RoleSelectionScreen(
+                // This shows the currently selected theme mode.
+                currentThemeMode = themeMode,
+                // This allows the user to switch between theme modes.
+                onCycleThemeMode = onCycleThemeMode,
+
                 onRoleSelected = { role ->
-                    // I used when to navigate based on the selected role.
+                    // I use when to navigate based on the selected role.
                     when (role) {
                         // Opens the Client dashboard.
-                        UserRole.CLIENT -> navController.navigate(NavRoutes.CLIENT_TRUCKS)
-                        // Opens the Truck Owner dashboard.
-                        UserRole.OWNER -> navController.navigate(NavRoutes.OWNER_DASHBOARD)
+                        UserRole.CLIENT ->
+                            navController.navigate(NavRoutes.CLIENT_TRUCKS)
 
-                        // I used a Toast message temporarily because the Labourer dashboard is not implemented yet.
+                        // Opens the Truck Owner dashboard.
+                        UserRole.OWNER ->
+                            navController.navigate(NavRoutes.OWNER_DASHBOARD)
+
+                        // I use a Toast temporarily until the Labourer dashboard is ready.
                         UserRole.LABOURER -> {
                             android.widget.Toast.makeText(
                                 context,
@@ -91,7 +129,6 @@ fun TruckFlowApp(modifier: Modifier = Modifier) {
                 }
             )
         }
-
 
         // This route displays the client dashboard.
         composable(NavRoutes.CLIENT_TRUCKS) {
