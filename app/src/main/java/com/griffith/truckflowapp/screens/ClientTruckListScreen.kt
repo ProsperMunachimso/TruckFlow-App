@@ -54,6 +54,7 @@ import com.griffith.truckflowapp.model.DashboardMetrics
 import com.griffith.truckflowapp.model.RecentBooking
 import com.griffith.truckflowapp.screens.components.BookingStatusChip
 import com.griffith.truckflowapp.screens.components.MetricCard
+import com.griffith.truckflowapp.screens.components.RefreshHeader
 
 // Temporary dashboard figures used to test the interface without a server connection.
 // These are sample values, not totals calculated from the bookings shown below.
@@ -110,19 +111,14 @@ fun ClientTruckListScreen(
         // First list item: screen title and explanatory subtitle.
         // MaterialTheme typography and colours keep this header consistent
         // with the shared styles defined in the theme package.
+        // This displays the dashboard heading and last refresh time.
+        // I use RefreshHeader to detect shakes and show refresh feedback.
         item {
-            Column(modifier = Modifier.padding(top = 16.dp)) {
-                Text(
-                    text = "Dashboard",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Welcome back, Prosper! Here's an overview of your operations.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            RefreshHeader(
+                title = "Dashboard",
+                subtitle = "Welcome back, Prosper! Here's an overview of your operations.",
+                modifier = Modifier.padding(top = 16.dp)
+            )
         }
 
         // Dashboard statistics are displayed in a 2-by-2 arrangement instead of the wider desktop layout.
