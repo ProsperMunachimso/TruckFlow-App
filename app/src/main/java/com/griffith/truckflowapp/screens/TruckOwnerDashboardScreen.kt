@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.griffith.truckflowapp.model.OwnerMetrics
 import com.griffith.truckflowapp.model.Truck
 import com.griffith.truckflowapp.screens.components.MetricCard
+import com.griffith.truckflowapp.screens.components.RefreshHeader
 import com.griffith.truckflowapp.ui.theme.SuccessGreen
 import com.griffith.truckflowapp.ui.theme.TruckFlowAppTheme
 
@@ -116,19 +117,14 @@ fun TruckOwnerDashboardScreen(
         ) {
 
             // Displays the dashboard heading and welcome message.
+            // This displays the fleet heading and last refresh time.
+            // I use RefreshHeader to detect shakes and show refresh feedback.
             item {
-                Column(modifier = Modifier.padding(top = 16.dp)) {
-                    Text(
-                        text = "My Fleet",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Welcome back, Prosper! Here's how your trucks are doing.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                RefreshHeader(
+                    title = "My Fleet",
+                    subtitle = "Welcome back, Prosper! Here's how your trucks are doing.",
+                    modifier = Modifier.padding(top = 16.dp)
+                )
             }
 
             // I used the reusable MetricCard to display four statistics.
