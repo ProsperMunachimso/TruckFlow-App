@@ -1,4 +1,3 @@
-
 package com.griffith.truckflowapp.screens
 
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +45,11 @@ import com.griffith.truckflowapp.model.BookingStatus
 import com.griffith.truckflowapp.model.RecentBooking
 import com.griffith.truckflowapp.screens.components.BookingStatusChip
 import com.griffith.truckflowapp.screens.components.RefreshHeader
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 // This enum class is for defining the two tabs on the My Bookings screen.
 enum class BookingTab(val title: String) {
@@ -85,6 +90,24 @@ fun MyBookingsScreen(
     // I used remember to keep track of the selected tab.
     // The Upcoming tab is selected when the screen first opens.
     var selectedTab by remember { mutableStateOf(BookingTab.UPCOMING) }
+
+    // This stores the time when the bookings were last refreshed.
+    var lastRefreshedText by remember {
+        mutableStateOf(
+            SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+        )
+    }
+
+// This tracks whether a refresh is currently in progress.
+    var isRefreshing by remember { mutableStateOf(false) }
+
+// I use a short delay to simulate the refresh process.
+    LaunchedEffect(isRefreshing) {
+        if (isRefreshing) {
+            delay(800)
+            isRefreshing = false
+        }
+    }
 
     // Filter the bookings based on their current status.
     val upcoming = remember {
@@ -128,10 +151,24 @@ fun MyBookingsScreen(
                 .padding(padding)
         ) {
 
-            // I use RefreshHeader to display the booking heading and shake feedback.
+            // I use RefreshHeader to display the booking heading and refresh status.
             RefreshHeader(
                 title = "My Bookings",
                 subtitle = "All your shipments in one place.",
+                lastRefreshedText = lastRefreshedText,
+                isRefreshing = isRefreshing,
+                onShakeRefresh = {
+
+                    // This prevents another refresh while one is in progress.
+                    if (!isRefreshing) {
+                        isRefreshing = true
+
+                        // This updates the last refresh time.
+                        lastRefreshedText = SimpleDateFormat(
+                            "HH:mm:ss", Locale.getDefault()
+                        ).format(Date())
+                    }
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp)
