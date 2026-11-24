@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 // This repository stores the client's bookings temporarily in memory.
 // I use a singleton so different screens can access the same booking list.
@@ -52,8 +55,7 @@ object MockBookingRepository {
             newBookingRoutes[refreshCounter % newBookingRoutes.size]
 
         // This records the current time for the new booking.
-        val now = LocalTime.now()
-            .format(DateTimeFormatter.ofPattern("HH:mm"))
+        val now = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
 
         // I create a sample booking to show that the data has changed.
         val newBooking = RecentBooking(

@@ -19,4 +19,6 @@ interface TruckRepository {
 
     // This generates an ID for each new truck.
     fun nextTruckId(): String
+
+    suspend fun refresh()
 }
