@@ -43,14 +43,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.griffith.truckflowapp.data.MockBookingRepository
+import com.griffith.truckflowapp.model.BookingStatus
+import com.griffith.truckflowapp.model.RecentBooking
 import java.util.Calendar
 
 // I adapted this booking form from the CreateBooking page in my TruckFlow web app.
 // Instead of opening a separate Activity, I made it a Compose navigation destination.
-// The onNavigateBack callback lets MainActivity control navigation without passing
-// the NavController directly into this screen.
-// For now the form validates input and displays a confirmation; it does not save
-// a booking to the backend or add it to the dashboard's sample bookings.
+// The onNavigateBack callback lets MainActivity control navigation without passing the NavController directly into this screen.
+// I validate the form and save the booking to the shared mock repository.
+// The backend connection will be implemented in M3.
 @OptIn(ExperimentalMaterial3Api::class) // I used @OptIn because this screen uses Material 3 components
 // that may be marked as experimental in the library version.
 
@@ -190,7 +192,22 @@ fun CreateBookingScreen(onNavigateBack: () -> Unit) {
                 weightError == null &&
                 dimensionsError == null
 
-        if (isValid) showSuccess = true
+        if (isValid) {
+            // I create a booking using the details entered by the client.
+            val newBooking = RecentBooking(
+                id = MockBookingRepository.nextBookingId(),
+                pickup = pickup.trim(),
+                delivery = delivery.trim(),
+                status = BookingStatus.PENDING,
+                pickupDate = pickupDate
+            )
+
+            // I save the booking to the shared repository.
+            MockBookingRepository.addBooking(newBooking)
+
+            // This displays the booking confirmation card.
+            showSuccess = true
+        }
     }
 
     // Scaffold gives the booking screen a top app bar and a content area.
@@ -358,7 +375,7 @@ fun CreateBookingScreen(onNavigateBack: () -> Unit) {
             Spacer(modifier = Modifier.height(8.dp))
 
             // The primary button runs the validation function.
-             Button(onClick = { validateAndSubmit() }, modifier = Modifier.fillMaxWidth()) {
+             Button(onClick = { validateAndSubmit() }, enabled = !showSuccess, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Filled.Check, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Submit Booking")
@@ -367,9 +384,8 @@ fun CreateBookingScreen(onNavigateBack: () -> Unit) {
                 Text("Cancel") // The Cancel button uses the same back-navigation callback as the toolbar arrow.
             }
 
-            // This card only confirms that the entered values passed local validation.
-            // It does not create a booking record or call an API.
-            // I display the route and date so the user can review their input.
+            // This card confirms that the booking has been successfully submitted.
+            // I display the route and pickup date for the client to review.
             if (showSuccess) {
                 Card(
                     colors = CardDefaults.cardColors(
