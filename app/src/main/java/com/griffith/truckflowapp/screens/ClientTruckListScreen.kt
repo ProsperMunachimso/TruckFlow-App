@@ -48,13 +48,22 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.griffith.truckflowapp.data.MockBookingRepository
 import com.griffith.truckflowapp.model.BookingStatus
 import com.griffith.truckflowapp.model.DashboardMetrics
 import com.griffith.truckflowapp.model.RecentBooking
 import com.griffith.truckflowapp.screens.components.BookingStatusChip
 import com.griffith.truckflowapp.screens.components.MetricCard
 import com.griffith.truckflowapp.screens.components.RefreshHeader
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Date
+import java.util.Locale
 
 // Temporary dashboard figures used to test the interface without a server connection.
 // These are sample values, not totals calculated from the bookings shown below.
@@ -63,14 +72,6 @@ private val sampleMetrics = DashboardMetrics(
     completedDeliveries = 12,
     labourRequestsPending = 4,
     totalSpend = 15400.0
-)
-
-// The sample bookings also provide examples of different status colours and routes.
-// Replace them with backend results when API integration is implemented.
-private val sampleBookings = listOf(
-    RecentBooking("BK-ABC123", "Dublin", "Galway", BookingStatus.CONFIRMED, "15 Nov 2026"),
-    RecentBooking("BK-DEF456", "Cork", "Blanchardstown", BookingStatus.PENDING, "20 Nov 2026"),
-    RecentBooking("BK-GHI789", "Limerick", "Dun Laoghaire", BookingStatus.IN_TRANSIT, "3 Dec 2026")
 )
 
 // Main client dashboard adapted from the existing TruckFlow React dashboard.
@@ -90,11 +91,30 @@ fun ClientTruckListScreen(
 
     // I used the fixed sample data while the mobile app is not connected to the API.
     // I used remember because it retains the same references across recompositions.
+    // I use sample metrics until the app is connected to the backend.
     val metrics = remember { sampleMetrics }
-    val bookings = remember { sampleBookings }
 
-    var selectedFilter by remember { mutableStateOf<BookingStatus?>(null) } // This tracks the currently selected status filter. null = "All" (no filter).
+    // I observe the shared repository so the dashboard updates when bookings change.
+    val bookings by MockBookingRepository.observeBookings()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
 
+    // This stores the time when the bookings were last refreshed.
+    var lastRefreshedText by remember {
+        mutableStateOf(
+            SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+        )
+    }
+
+    // This tracks whether a refresh is currently in progress.
+    var isRefreshing by remember { mutableStateOf(false) }
+
+    // I use a coroutine scope to refresh bookings without blocking the UI.
+    val scope = rememberCoroutineScope()
+
+    // This tracks the currently selected booking status.
+    var selectedFilter by remember { mutableStateOf<BookingStatus?>(null) }
+
+    // I filter the bookings based on the selected status.
     val visibleBookings = if (selectedFilter == null) {
         bookings
     } else {
@@ -113,10 +133,33 @@ fun ClientTruckListScreen(
         // with the shared styles defined in the theme package.
         // This displays the dashboard heading and last refresh time.
         // I use RefreshHeader to detect shakes and show refresh feedback.
+        // This displays the dashboard heading and refresh status.
+        // I use the shake gesture to fetch updated bookings from the repository.
         item {
             RefreshHeader(
                 title = "Dashboard",
                 subtitle = "Welcome back, Prosper! Here's an overview of your operations.",
+                lastRefreshedText = lastRefreshedText,
+                isRefreshing = isRefreshing,
+                onShakeRefresh = {
+
+                    // This prevents multiple refreshes from running at the same time.
+                    if (!isRefreshing) {
+                        isRefreshing = true
+
+                        scope.launch {
+                            try {
+                                // I refresh the bookings from the shared repository.
+                                MockBookingRepository.refresh()
+                                // This updates the timestamp after the refresh completes.
+                                lastRefreshedText = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+                            } finally {
+                                // This resets the refresh status when the operation ends.
+                                isRefreshing = false
+                            }
+                        }
+                    }
+                },
                 modifier = Modifier.padding(top = 16.dp)
             )
         }
