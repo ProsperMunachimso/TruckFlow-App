@@ -36,6 +36,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +50,12 @@ import com.griffith.truckflowapp.screens.components.MetricCard
 import com.griffith.truckflowapp.screens.components.RefreshHeader
 import com.griffith.truckflowapp.ui.theme.SuccessGreen
 import com.griffith.truckflowapp.ui.theme.TruckFlowAppTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 // I created sample statistics to display on the Truck Owner dashboard.
 // These will be replaced with actual data when the features are connected.
@@ -79,6 +87,24 @@ fun TruckOwnerDashboardScreen(
     // I use remember to keep the sample data available during recomposition.
     val metrics = remember { sampleOwnerMetrics }
     val trucks = remember { sampleTrucks }
+
+    // This stores the time when the dashboard was last refreshed.
+    var lastRefreshedText by remember {
+        mutableStateOf(
+            SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+        )
+    }
+
+    // This tracks whether a refresh is currently in progress.
+    var isRefreshing by remember { mutableStateOf(false) }
+
+    // I use a short delay to simulate the refresh until the backend is connected.
+    LaunchedEffect(isRefreshing) {
+        if (isRefreshing) {
+            delay(800)
+            isRefreshing = false
+        }
+    }
 
     // Scaffold provides the main layout and the top navigation bar.
     Scaffold(
@@ -117,12 +143,26 @@ fun TruckOwnerDashboardScreen(
         ) {
 
             // Displays the dashboard heading and welcome message.
-            // This displays the fleet heading and last refresh time.
+            // This displays the fleet heading and refresh status.
             // I use RefreshHeader to detect shakes and show refresh feedback.
             item {
                 RefreshHeader(
                     title = "My Fleet",
                     subtitle = "Welcome back, Prosper! Here's how your trucks are doing.",
+                    lastRefreshedText = lastRefreshedText,
+                    isRefreshing = isRefreshing,
+                    onShakeRefresh = {
+
+                        // This prevents multiple refreshes from running at the same time.
+                        if (!isRefreshing) {
+                            isRefreshing = true
+
+                            // This updates the last refresh time.
+                            lastRefreshedText = SimpleDateFormat(
+                                "HH:mm:ss", Locale.getDefault()
+                            ).format(Date())
+                        }
+                    },
                     modifier = Modifier.padding(top = 16.dp)
                 )
             }
