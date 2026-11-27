@@ -1,5 +1,6 @@
 package com.griffith.truckflowapp
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -31,6 +32,7 @@ import com.griffith.truckflowapp.screens.MyTrucksScreen
 import com.griffith.truckflowapp.ui.theme.ThemeMode
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import com.griffith.truckflowapp.screens.BookingRequestsScreen
 
 // This class is for starting the application and setting up the main layout.
 // I used a single Activity with Compose Navigation to manage the different screens.
@@ -239,13 +241,14 @@ fun TruckFlowApp(
 //                    ).show()
                 },
 
-                // Displays a message when Booking Requests is clicked.
+                // Navigates the available booking requests so the truck owner can see them and accept requests.
                 onNavigateToBookingRequests = {
-                    android.widget.Toast.makeText(
-                        context,
-                        "Booking Requests screen coming in Milestone 3",
-                        android.widget.Toast.LENGTH_SHORT
-                    ).show()
+                    navController.navigate(NavRoutes.BOOKING_REQUESTS)
+//                    android.widget.Toast.makeText(
+//                        context,
+//                        "Booking Requests screen coming in Milestone 3",
+//                        android.widget.Toast.LENGTH_SHORT
+//                    ).show()
                 }
             )
         }
@@ -263,6 +266,24 @@ fun TruckFlowApp(
         composable(NavRoutes.MY_TRUCKS) {
             MyTrucksScreen(
                 onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        // This route opens the Booking requests screen.
+        // I use popBackStack() to return to the Truck Owner dashboard.
+        composable(NavRoutes.BOOKING_REQUESTS) {
+            // Display the booking requests screen when this navigation route is selected.
+            BookingRequestsScreen(
+                onNavigateBack = {
+                    navController.popBackStack() // Return to the previous screen when the back button is pressed.
+                },
+                onBookingClick = { bookingId ->
+                    // Pass the selected booking ID to BookingDetailsActivity using an explicit Intent.
+                    val intent = Intent(context, BookingDetailsActivity::class.java).apply {
+                        putExtra(BookingDetailsActivity.EXTRA_BOOKING_ID, bookingId) // Attach the selected booking ID as an Intent extra.
+                    }
+                    context.startActivity(intent) // Start the booking details activity
+                }
             )
         }
 
