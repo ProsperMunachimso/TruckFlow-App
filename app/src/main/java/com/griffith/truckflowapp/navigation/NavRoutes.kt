@@ -12,6 +12,7 @@ object NavRoutes {
     // Added a route with a booking ID path argument. The pattern is used by NavHost,
     const val TRACK_SHIPMENT_PATTERN = "track_shipment/{bookingId}"
     const val TRACK_SHIPMENT_ARG = "bookingId"
+    const val BOOKING_REQUESTS = "booking_requests"
     // This the helper function builds a concrete route for navigate().
     fun trackShipmentRoute(bookingId: String) = "track_shipment/$bookingId"
 }
