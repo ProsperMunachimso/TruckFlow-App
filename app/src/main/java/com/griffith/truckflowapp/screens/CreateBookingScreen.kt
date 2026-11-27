@@ -1,6 +1,7 @@
 package com.griffith.truckflowapp.screens
 
 import android.app.DatePickerDialog
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -17,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -30,6 +33,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -46,7 +50,9 @@ import androidx.compose.ui.unit.dp
 import com.griffith.truckflowapp.data.MockBookingRepository
 import com.griffith.truckflowapp.model.BookingStatus
 import com.griffith.truckflowapp.model.RecentBooking
+import com.griffith.truckflowapp.sensors.rememberLocationPicker
 import java.util.Calendar
+import androidx.compose.material3.CircularProgressIndicator
 
 // I adapted this booking form from the CreateBooking page in my TruckFlow web app.
 // Instead of opening a separate Activity, I made it a Compose navigation destination.
@@ -89,10 +95,26 @@ fun CreateBookingScreen(onNavigateBack: () -> Unit) {
     // compare calendar dates without trying to parse the displayed string.
     var pickupDateMillis by remember { mutableStateOf<Long?>(null) }
 
+    // Controls the loading state while the current location is being retrieved.
+    var isLocating by remember { mutableStateOf(false) }
+
     // This flag controls whether the confirmation card is visible after validation.
     // It is only a local UI result, no booking is sent to the server yet.
     var showSuccess by remember { mutableStateOf(false) }
     val context = LocalContext.current
+
+    // Requests the current location and updates the pickup field when successful.
+    val requestLocation = rememberLocationPicker(
+        onLocationPicked = { address ->
+            pickup = address
+            pickupError = null
+            isLocating = false
+        },
+        onError = { error ->
+            isLocating = false
+            Toast.makeText(context, error, Toast.LENGTH_SHORT).show()
+        }
+    )
 
     // I used Android's DatePickerDialog so users can select a date rather than typing one manually.
     fun showDatePicker() {
@@ -246,15 +268,41 @@ fun CreateBookingScreen(onNavigateBack: () -> Unit) {
             SectionHeader("Route")
             OutlinedTextField(
                 value = pickup,
-                // The field updates its state on each edit and clears an old error.
-                onValueChange = { pickup = it; pickupError = null },
+                onValueChange = {
+                    pickup = it
+                    pickupError = null
+                },
                 label = { Text("Pickup Location *") },
-                // isError changes the field styling, while supportingText displays
-                // the actual validation message when there is one.
                 isError = pickupError != null,
                 supportingText = pickupError?.let { { Text(it) } },
                 modifier = Modifier.fillMaxWidth()
             )
+
+            // Allows the client to use the device's current location instead of manually entering the pickup address.
+            TextButton(
+                onClick = {
+                    isLocating = true
+                    requestLocation()
+                },
+                enabled = !isLocating
+            ) {
+                if (isLocating) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Locating…")
+                } else {
+                    Icon(
+                        imageVector = Icons.Filled.MyLocation,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Use my current location")
+                }
+            }
             OutlinedTextField(
                 value = delivery,
                 onValueChange = { delivery = it; deliveryError = null },
