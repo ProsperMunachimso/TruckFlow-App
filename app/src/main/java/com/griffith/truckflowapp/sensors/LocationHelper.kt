@@ -120,8 +120,9 @@ private fun hasLocationPermission(context: Context): Boolean {
                 context, Manifest.permission.ACCESS_COARSE_LOCATION
             ) == PackageManager.PERMISSION_GRANTED
 }
-
-// Converts the device's latitude and longitude into a readable address.
+// I changed the reverse geocoding logic to retrieve a more complete pickup address
+// instead of only displaying the county or general area. It now prioritises the
+// full formatted address before falling back to individual address fields.
 private fun reverseGeocode(context: Context, location: Location): String? {
     return try {
 
@@ -135,22 +136,33 @@ private fun reverseGeocode(context: Context, location: Location): String? {
             location.longitude,
             1
         )
+        // Gets the first address returned by the Geocoder.
+        // Returns null if the address list is empty or no results are available.
+        val addr = addresses?.firstOrNull() ?: return null
 
-        // Combines the available street, city and county details into one address.
-        addresses?.firstOrNull()?.let { addr ->
-            listOfNotNull(
-                addr.thoroughfare,
-                addr.locality,
-                addr.adminArea
-            )
-                .distinct()
-                .joinToString(", ")
-                .ifBlank { null }
-        }
+        // First, tries to retrieve the complete formatted address.
+        val fullLine = addr.getAddressLine(0)?.trim()
+        if (!fullLine.isNullOrBlank()) return fullLine
+
+        // If the full address is unavailable, combines the available address fields.
+        val composed = listOfNotNull(
+            addr.subThoroughfare,
+            addr.thoroughfare,
+            addr.subLocality,
+            addr.locality,
+            addr.subAdminArea,
+            addr.adminArea,
+            addr.postalCode
+        ).distinct().joinToString(", ").trim()
+
+        if (composed.isNotBlank()) return composed
+
+        // Returns null if no address information is available.
+        // The calling function will then use the latitude and longitude.
+        null
 
     } catch (e: Exception) {
-
-        // Logs the error and returns null so the coordinates can be used as a fallback.
+        // Logs the error if reverse geocoding fails.
         Log.e("LocationHelper", "Reverse geocode failed", e)
         null
     }
