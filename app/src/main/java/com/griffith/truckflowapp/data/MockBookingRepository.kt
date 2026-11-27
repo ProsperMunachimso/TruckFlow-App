@@ -94,4 +94,9 @@ object MockBookingRepository {
         // This creates the next booking ID with leading zeros.
         return "BK-USR-${(maxNumber + 1).toString().padStart(3, '0')}"
     }
+
+    fun findById(id: String): RecentBooking? = _bookings.value.find {
+        it.id == id
+    }
+    fun getFirstBooking(): RecentBooking? = _bookings.value.firstOrNull()
 }
