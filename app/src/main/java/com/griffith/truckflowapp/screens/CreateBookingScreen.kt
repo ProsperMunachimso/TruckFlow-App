@@ -221,7 +221,8 @@ fun CreateBookingScreen(onNavigateBack: () -> Unit) {
                 pickup = pickup.trim(),
                 delivery = delivery.trim(),
                 status = BookingStatus.PENDING,
-                pickupDate = pickupDate
+                pickupDate = pickupDate,
+                needsLabour = needLoading || needUnloading
             )
 
             // I save the booking to the shared repository.

@@ -33,6 +33,7 @@ import com.griffith.truckflowapp.ui.theme.ThemeMode
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.griffith.truckflowapp.screens.BookingRequestsScreen
+import com.griffith.truckflowapp.screens.LabourerDashboardScreen
 
 // This class is for starting the application and setting up the main layout.
 // I used a single Activity with Compose Navigation to manage the different screens.
@@ -119,14 +120,14 @@ fun TruckFlowApp(
                         UserRole.OWNER ->
                             navController.navigate(NavRoutes.OWNER_DASHBOARD)
 
-                        // I use a Toast temporarily until the Labourer dashboard is ready.
-                        UserRole.LABOURER -> {
-                            android.widget.Toast.makeText(
-                                context,
-                                "Labourer dashboard coming soon",
-                                android.widget.Toast.LENGTH_SHORT
-                            ).show()
-                        }
+                        // Opens the LAbourer Dashboard.
+                        UserRole.LABOURER ->
+                            navController.navigate(NavRoutes.LABOURER_DASHBOARD)
+//                            android.widget.Toast.makeText(
+//                                context,
+//                                "Labourer dashboard coming soon",
+//                                android.widget.Toast.LENGTH_SHORT
+//                            ).show()
                     }
                 }
             )
@@ -283,6 +284,15 @@ fun TruckFlowApp(
                         putExtra(BookingDetailsActivity.EXTRA_BOOKING_ID, bookingId) // Attach the selected booking ID as an Intent extra.
                     }
                     context.startActivity(intent) // Start the booking details activity
+                }
+            )
+        }
+        // This route opens the Labourer Dashboard screen.
+        // I use popBackStack() to return to the Truck Owner dashboard.
+        composable(NavRoutes.LABOURER_DASHBOARD) {
+            LabourerDashboardScreen(
+                onNavigateBack = {
+                    navController.popBackStack() // This takes the user back to the previous screen.
                 }
             )
         }

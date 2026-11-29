@@ -17,7 +17,8 @@ data class RecentBooking(
     val pickup: String,
     val delivery: String,
     val status: BookingStatus,
-    val pickupDate: String
+    val pickupDate: String,
+    val needsLabour: Boolean = false
 )
 
 // This enum class is for defining the different statuses a booking can have.

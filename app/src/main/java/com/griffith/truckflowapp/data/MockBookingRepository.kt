@@ -19,9 +19,9 @@ object MockBookingRepository {
 
     // These are sample bookings used before connecting the app to the backend.
     private val seedBookings = listOf(
-        RecentBooking("BK-ABC123", "Dublin", "Galway", BookingStatus.CONFIRMED, "15 Nov 2026"),
-        RecentBooking("BK-DEF456", "Cork", "Blanchardstown", BookingStatus.PENDING, "20 Nov 2026"),
-        RecentBooking("BK-GHI789", "Limerick", "Dun Laoghaire", BookingStatus.IN_TRANSIT, "3 Dec 2026")
+        RecentBooking("BK-ABC123", "Dublin", "Galway", BookingStatus.CONFIRMED, "15 Nov 2026", needsLabour = false),
+        RecentBooking("BK-DEF456", "Cork", "Blanchardstown", BookingStatus.PENDING, "20 Nov 2026", needsLabour = true),
+        RecentBooking("BK-GHI789", "Limerick", "Dun Laoghaire", BookingStatus.IN_TRANSIT, "3 Dec 2026", needsLabour = true)
     )
 
     // I use MutableStateFlow to store bookings and notify screens when the list changes.
@@ -93,6 +93,23 @@ object MockBookingRepository {
 
         // This creates the next booking ID with leading zeros.
         return "BK-USR-${(maxNumber + 1).toString().padStart(3, '0')}"
+    }
+
+    // Updates a booking when a Labourer accepts the job.
+    fun acceptLabourJob(bookingId: String) {
+        _bookings.update { current ->
+            current.map { booking ->
+                if (booking.id == bookingId) {
+                    // Remove the labour requirement and confirm the booking.
+                    booking.copy(
+                        needsLabour = false,
+                        status = BookingStatus.CONFIRMED
+                    )
+                } else {
+                    booking
+                }
+            }
+        }
     }
 
     fun findById(id: String): RecentBooking? = _bookings.value.find {
