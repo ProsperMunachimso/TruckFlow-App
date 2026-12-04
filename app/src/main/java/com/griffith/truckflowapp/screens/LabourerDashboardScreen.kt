@@ -1,8 +1,10 @@
 package com.griffith.truckflowapp.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,44 +37,42 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.griffith.truckflowapp.data.MockBookingRepository
+import com.griffith.truckflowapp.model.BookingStatus
 import com.griffith.truckflowapp.model.RecentBooking
 import com.griffith.truckflowapp.screens.components.BookingStatusChip
 
-// Displays jobs where clients have requested loading or unloading assistance.
-// When a Labourer accepts a job, the shared booking repository is updated,
-// allowing the Client dashboard to reflect the new booking status.
+// This screen shows labourers the bookings that require loading or unloading assistance.
+// Accepting a job updates its status in the shared repository, so the change is also
+// reflected on the client's dashboard.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LabourerDashboardScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Observe the shared booking list so this screen receives updates
-    // whenever a booking is added or its details are changed.
+    val context = LocalContext.current
+
+    // I collect the bookings as lifecycle-aware state so the screen updates
+    // automatically whenever a booking changes in the repository.
     val bookings by MockBookingRepository.observeBookings()
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
-    // Filter the bookings to show only jobs that need labour and are still pending.
-    // remember avoids recalculating the list unless the observed bookings change.
+    // Only show pending bookings for which the client requested labour.
+    // Once a job is accepted, its status changes to CONFIRMED and it is removed
+    // from the available jobs list.
     val availableJobs = remember(bookings) {
-        bookings.filter {
-            it.needsLabour &&
-                    it.status == com.griffith.truckflowapp.model.BookingStatus.PENDING
-        }
+        bookings.filter { it.needsLabour && it.status == BookingStatus.PENDING }
     }
 
-    // Scaffold provides the main screen layout, including the app bar
-    // and the content area displayed underneath it.
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Labourer Dashboard") },
-
-                // Return to the previous screen when the back button is pressed.
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
@@ -81,8 +81,6 @@ fun LabourerDashboardScreen(
                         )
                     }
                 },
-
-                // Apply the app's primary colour to the app bar and its contents.
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary,
@@ -91,10 +89,9 @@ fun LabourerDashboardScreen(
             )
         }
     ) { padding ->
-
-        // Check whether there are any jobs available before displaying the list.
         if (availableJobs.isEmpty()) {
-            // Display an empty-state message when no jobs match the filter.
+            // Show a friendly empty state when there are no pending labour jobs.
+            // This also appears after the labourer accepts the last available job.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -103,8 +100,6 @@ fun LabourerDashboardScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-
-                    // Indicates that there are currently no jobs to accept.
                     Icon(
                         imageVector = Icons.Filled.AssignmentTurnedIn,
                         contentDescription = null,
@@ -112,34 +107,28 @@ fun LabourerDashboardScreen(
                         modifier = Modifier.size(56.dp)
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-
                     Text(
-                        text = "No jobs available right now",
+                        text = "You're all caught up",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
-
-                    // Explains why the list is empty and when jobs will appear.
                     Text(
-                        text = "Jobs appear here when clients request labour assistance.",
+                        text = "New jobs appear here when clients request labour assistance.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
         } else {
-
-            // LazyColumn displays the available jobs in a vertically scrollable list.
-            // It composes items as they are needed rather than loading every card at once.
+            // LazyColumn only creates the job cards as they are needed,
+            // which is useful when the list contains multiple bookings.
             LazyColumn(
                 modifier = modifier
                     .fillMaxSize()
                     .padding(padding),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-
-                // Display the number of jobs currently available to the Labourer.
                 item {
                     Column {
                         Text(
@@ -155,16 +144,23 @@ fun LabourerDashboardScreen(
                     }
                 }
 
-                // Create a separate card for each available booking.
-                // The booking ID is used as the key to identify each item.
+                // Use the booking ID as the key so Compose can track each
+                // job consistently when the list changes.
                 items(availableJobs, key = { it.id }) { booking ->
                     LabourJobCard(
                         booking = booking,
-
-                        // Pass the selected booking ID to the repository.
-                        // The repository removes the labour requirement and confirms the job.
                         onAccept = {
+                            // Update the shared repository rather than only removing
+                            // the card locally. Other screens can then observe the change.
                             MockBookingRepository.acceptLabourJob(booking.id)
+
+                            // The accepted job disappears from this list, so I show
+                            // a message to make it clear that the action succeeded.
+                            Toast.makeText(
+                                context,
+                                "Job accepted — see it in the client's dashboard",
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
                     )
                 }
@@ -173,8 +169,7 @@ fun LabourerDashboardScreen(
     }
 }
 
-// Displays the route, pickup date and status of a job.
-// Also provides the Accept Job button for the Labourer.
+// This composable displays the details of an available labour job in a card.
 @Composable
 private fun LabourJobCard(
     booking: RecentBooking,
@@ -186,10 +181,7 @@ private fun LabourJobCard(
             containerColor = MaterialTheme.colorScheme.surface
         )
     ) {
-        // Arrange the booking information vertically inside the card.
         Column(modifier = Modifier.padding(16.dp)) {
-
-            // Show the labour requirement and current booking status.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -210,13 +202,14 @@ private fun LabourJobCard(
                     )
                 }
 
-                // Reuse the status chip to show the current booking status.
+                // Reuse the shared status component to keep booking status
+                // indicators consistent across the application.
                 BookingStatusChip(status = booking.status)
             }
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Display the pickup and delivery locations as a single route.
+            // Display the pickup and delivery locations for the job.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Filled.LocationOn,
@@ -233,7 +226,8 @@ private fun LabourJobCard(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // Show the date when the booking is scheduled for pickup.
+            // Show the scheduled pickup date so the labourer can see when
+            // the assistance will be required.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Filled.DateRange,
@@ -251,8 +245,7 @@ private fun LabourJobCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Allow the Labourer to accept the job.
-            // The supplied callback handles the repository update.
+            // Pass the accept action from the dashboard into this reusable card.
             Button(
                 onClick = onAccept,
                 modifier = Modifier.fillMaxWidth()

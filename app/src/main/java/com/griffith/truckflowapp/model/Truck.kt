@@ -1,10 +1,14 @@
 
 package com.griffith.truckflowapp.model
 
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
 // This data class stores the details of a truck added by a Truck Owner.
 // It includes the truck type, capacity, daily price and availability.
+@Entity(tableName = "trucks")
 data class Truck(
-    val id: String,
+    @PrimaryKey val id: String,
     val type: String,            // The type of truck
     val capacityKg: Int,         // The truck's capacity in kilograms
     val pricePerDay: Double,     // The daily rental price

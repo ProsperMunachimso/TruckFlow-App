@@ -1,6 +1,8 @@
 
 package com.griffith.truckflowapp.model
 
+import androidx.room.Entity
+import androidx.room.PrimaryKey
 // This data class is for storing the summary information displayed
 // on the client dashboard, such as active shipments and total spending.
 data class DashboardMetrics(
@@ -12,8 +14,9 @@ data class DashboardMetrics(
 
 // This data class is for storing the details of a booking.
 // I used it to display recent bookings on the client dashboard.
+@Entity(tableName = "bookings")
 data class RecentBooking(
-    val id: String,
+    @PrimaryKey val id: String,
     val pickup: String,
     val delivery: String,
     val status: BookingStatus,

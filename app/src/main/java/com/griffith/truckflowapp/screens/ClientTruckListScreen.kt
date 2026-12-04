@@ -244,7 +244,13 @@ fun ClientTruckListScreen(
                 }
                 // This button is for the labour assistance becase client's can request for laboour.
                 OutlinedButton(
-                    onClick = {  },
+                    onClick = {
+                        Toast.makeText(
+                            context,
+                            "Request labour — included in the booking form",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Filled.Assignment, contentDescription = null)
