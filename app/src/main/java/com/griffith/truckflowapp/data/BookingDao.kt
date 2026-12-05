@@ -1,0 +1,49 @@
+package com.griffith.truckflowapp.data
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import com.griffith.truckflowapp.model.RecentBooking
+import kotlinx.coroutines.flow.Flow
+
+// This interface defines the operations used to access and manage bookings in the Room database.
+// Room automatically generates the implementation of these methods.
+@Dao
+interface BookingDao {
+
+    // Retrieves all bookings with the most recently inserted booking first.
+    // I use Flow so the UI automatically updates when bookings change.
+    @Query("SELECT * FROM bookings ORDER BY rowid DESC")
+    fun observeAll(): Flow<List<RecentBooking>>
+
+    // Retrieves a specific booking using its ID.
+    @Query("SELECT * FROM bookings WHERE id = :id LIMIT 1")
+    suspend fun findById(id: String): RecentBooking?
+
+    // Inserts a booking or replaces an existing booking with the same ID.
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(booking: RecentBooking)
+
+    // Inserts multiple bookings into the database at once.
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(bookings: List<RecentBooking>)
+
+    // Updates an existing booking in the database.
+    @Update
+    suspend fun update(booking: RecentBooking)
+
+    // Removes a specific booking from the database.
+    @Delete
+    suspend fun delete(booking: RecentBooking)
+
+    // Removes all bookings from the bookings table.
+    @Query("DELETE FROM bookings")
+    suspend fun clear()
+
+    // Returns the total number of bookings stored in the database.
+    @Query("SELECT COUNT(*) FROM bookings")
+    suspend fun count(): Int
+}
