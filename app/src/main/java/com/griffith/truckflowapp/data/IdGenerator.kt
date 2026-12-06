@@ -13,4 +13,8 @@ object IdGenerator {
     // Generates a truck ID with the TRK prefix.
     fun newTruckId(): String =
         "TRK-" + UUID.randomUUID().toString().take(6).uppercase()
+
+    // Generates a new User ID with the USR prefix.
+    fun newUserId(): String =
+        "USR-" + UUID.randomUUID().toString().take(8).uppercase()
 }

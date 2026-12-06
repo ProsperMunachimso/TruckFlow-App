@@ -5,10 +5,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -22,7 +24,6 @@ import com.griffith.truckflowapp.navigation.NavRoutes
 import com.griffith.truckflowapp.screens.ClientTruckListScreen
 import com.griffith.truckflowapp.screens.CreateBookingScreen
 import com.griffith.truckflowapp.screens.MyBookingsScreen
-import com.griffith.truckflowapp.screens.RoleSelectionScreen
 import com.griffith.truckflowapp.screens.TrackShipmentScreen
 import com.griffith.truckflowapp.ui.theme.TruckFlowAppTheme
 import com.griffith.truckflowapp.screens.TruckOwnerDashboardScreen
@@ -33,8 +34,14 @@ import com.griffith.truckflowapp.ui.theme.ThemeMode
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.griffith.truckflowapp.data.RepositoryProvider
+import com.griffith.truckflowapp.data.SessionManager
 import com.griffith.truckflowapp.screens.BookingRequestsScreen
 import com.griffith.truckflowapp.screens.LabourerDashboardScreen
+import com.griffith.truckflowapp.screens.LoginScreen
+import com.griffith.truckflowapp.screens.RegisterScreen
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.Alignment
+import com.griffith.truckflowapp.data.Session
 
 // This class is for starting the application and setting up the main layout.
 // I used a single Activity with Compose Navigation to manage the different screens.
@@ -84,7 +91,7 @@ class MainActivity : ComponentActivity() {
 
 // This function is for managing navigation between the different screens.
 // I separated it from MainActivity to keep the navigation code organised.
-// I also pass the selected theme to the Role Selection screen.
+// I also check the saved session before displaying the appropriate screen.
 @Composable
 fun TruckFlowApp(
     themeMode: ThemeMode,
@@ -92,46 +99,124 @@ fun TruckFlowApp(
     modifier: Modifier = Modifier
 ) {
 
-    // I used rememberNavController to manage navigation and the back stack.
+    // I use rememberNavController to manage navigation and the back stack.
     val navController = rememberNavController()
     val context = LocalContext.current
-    // NavHost displays the current screen based on its route.
-    // The role selection screen is the first screen shown when the app opens.
+
+    // Creates a SessionManager instance to manage user sessions.
+    val sessionManager = remember {
+        SessionManager(context.applicationContext)
+    }
+
+    // Stores the validated session and tracks the initial session check.
+    var session by remember { mutableStateOf<Session?>(null) }
+    var isCheckingSession by remember { mutableStateOf(true) }
+    var sessionError by remember { mutableStateOf(false) }
+
+    // I validate the saved session against Room when the application launches.
+    LaunchedEffect(Unit) {
+        try {
+            session = sessionManager.validateSession(RepositoryProvider.users)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            sessionError = true
+        } finally {
+            isCheckingSession = false
+        }
+    }
+
+    // Displays a loading indicator while checking the saved session.
+    if (isCheckingSession) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+    // Prevents navigation if the saved session could not be validated.
+    if (sessionError) {
+        Box(
+            modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center
+        ) {
+            androidx.compose.material3.Text(
+                "Unable to check session. Please reopen the app."
+            )
+        }
+        return
+    }
+
+    // Determines which dashboard corresponds to the user's role.
+    fun dashboardRoute(role: UserRole): String {
+        return when (role) {
+            UserRole.CLIENT -> NavRoutes.CLIENT_TRUCKS
+            UserRole.OWNER -> NavRoutes.OWNER_DASHBOARD
+            UserRole.LABOURER -> NavRoutes.LABOURER_DASHBOARD
+        }
+    }
+
+    // Opens the user's dashboard if a valid session exists.
+    // Otherwise, the application opens the login screen.
+    val startDestination = remember {
+        session?.role?.let { dashboardRoute(it) } ?: NavRoutes.LOGIN
+    }
+
+    // NavHost displays the current screen based on its navigation route.
     NavHost(
         navController = navController,
-        startDestination = NavRoutes.ROLE_SELECTION,
+        startDestination = startDestination,
         modifier = modifier
     ) {
 
-        // This route displays the role selection screen.
-        // I pass the current theme and the function used to change it.
-        composable(NavRoutes.ROLE_SELECTION) {
-            RoleSelectionScreen(
-                // This shows the currently selected theme mode.
-                currentThemeMode = themeMode,
-                // This allows the user to switch between theme modes.
-                onCycleThemeMode = onCycleThemeMode,
+        // This route displays the login screen for registered users.
+        composable(NavRoutes.LOGIN) {
+            LoginScreen(
+                sessionManager = sessionManager,
 
-                onRoleSelected = { role ->
-                    // I use when to navigate based on the selected role.
-                    when (role) {
-                        // Opens the Client dashboard.
-                        UserRole.CLIENT ->
-                            navController.navigate(NavRoutes.CLIENT_TRUCKS)
+                // Navigates to the appropriate dashboard after successful login.
+                onLoginSuccess = { role ->
+                    navController.navigate(dashboardRoute(role)) {
 
-                        // Opens the Truck Owner dashboard.
-                        UserRole.OWNER ->
-                            navController.navigate(NavRoutes.OWNER_DASHBOARD)
+                        // Removes the login screen from the back stack
+                        // so the user cannot return to it using the back button.
+                        popUpTo(NavRoutes.LOGIN) {
+                            inclusive = true
+                        }
 
-                        // Opens the LAbourer Dashboard.
-                        UserRole.LABOURER ->
-                            navController.navigate(NavRoutes.LABOURER_DASHBOARD)
-//                            android.widget.Toast.makeText(
-//                                context,
-//                                "Labourer dashboard coming soon",
-//                                android.widget.Toast.LENGTH_SHORT
-//                            ).show()
+                        launchSingleTop = true
                     }
+                },
+
+                // Opens the registration screen for new users.
+                onNavigateToRegister = {
+                    navController.navigate(NavRoutes.REGISTER)
+                }
+            )
+        }
+
+        // This route displays the registration screen for new users.
+        composable(NavRoutes.REGISTER) {
+            RegisterScreen(
+                sessionManager = sessionManager,
+
+                // Opens the dashboard associated with the newly registered user's role.
+                onRegisterSuccess = { role ->
+                    navController.navigate(dashboardRoute(role)) {
+
+                        // Removes both authentication screens from the back stack.
+                        popUpTo(NavRoutes.LOGIN) {
+                            inclusive = true
+                        }
+
+                        launchSingleTop = true
+                    }
+                },
+
+                // Returns to the login screen if the user already has an account.
+                onNavigateToLogin = {
+                    navController.popBackStack()
                 }
             )
         }

@@ -14,6 +14,8 @@ object NavRoutes {
     const val TRACK_SHIPMENT_ARG = "bookingId"
     const val BOOKING_REQUESTS = "booking_requests"
     const val LABOURER_DASHBOARD = "labourer_dashboard"
+    const val LOGIN = "login"
+    const val REGISTER = "register"
     // This the helper function builds a concrete route for navigate().
     fun trackShipmentRoute(bookingId: String) = "track_shipment/$bookingId"
 }
