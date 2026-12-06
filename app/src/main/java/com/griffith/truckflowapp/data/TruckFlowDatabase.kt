@@ -7,25 +7,26 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import com.griffith.truckflowapp.model.RecentBooking
 import com.griffith.truckflowapp.model.Truck
+import com.griffith.truckflowapp.model.User
 
 // This class is for setting up and managing the local Room database.
-// It stores bookings and trucks so their data can persist
-// even after the application is closed.
+// It stores bookings, trucks and registered users so their data can persist even after the application is closed.
 @Database(
-    entities = [RecentBooking::class, Truck::class],
-    version = 1,
+    entities = [RecentBooking::class, Truck::class, User::class],
+    version = 2,
     exportSchema = false
 )
+
 // Registers the converter used to store and retrieve booking statuses.
 @TypeConverters(BookingStatusConverter::class)
 abstract class TruckFlowDatabase : RoomDatabase() {
 
-    // Provides access to the booking and truck database operations.
+    // Provides access to the booking, truck and user database operations.
     abstract fun bookingDao(): BookingDao
     abstract fun truckDao(): TruckDao
+    abstract fun userDao(): UserDao
 
     companion object {
-
         // I use a singleton to ensure the application shares one instance of the database.
         @Volatile
         private var INSTANCE: TruckFlowDatabase? = null
