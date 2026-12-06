@@ -50,8 +50,7 @@ import com.griffith.truckflowapp.screens.components.BookingStatusChip
 import kotlinx.coroutines.launch
 
 // This screen shows labourers the bookings that require loading or unloading assistance.
-// Accepting a job updates its status in the shared repository, so the change is also
-// reflected on the client's dashboard.
+// Accepting a job removes the outstanding labour requirement without changing the booking status.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LabourerDashboardScreen(
@@ -66,9 +65,8 @@ fun LabourerDashboardScreen(
     val bookings by RepositoryProvider.bookings.observeBookings()
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
-    // Only show pending bookings for which the client requested labour.
-    // Once a job is accepted, its status changes to CONFIRMED and it is removed
-    // from the available jobs list.
+    // I filter pending bookings that still require labour.
+    // Once a labourer accepts a job, it is removed from the available jobs list.
     val availableJobs = remember(bookings) {
         bookings.filter { it.needsLabour && it.status == BookingStatus.PENDING }
     }
@@ -159,7 +157,7 @@ fun LabourerDashboardScreen(
                                 RepositoryProvider.bookings.acceptLabourJob(booking.id)
                                 // Displays a confirmation message after accepting the job.
                                 Toast.makeText(
-                                    context, "Job accepted — see it in the client's dashboard", Toast.LENGTH_SHORT
+                                    context, "Job accepted", Toast.LENGTH_SHORT
                                 ).show()
                             }
                         }

@@ -1,6 +1,5 @@
 package com.griffith.truckflowapp.data
 
-import com.griffith.truckflowapp.model.BookingStatus
 import com.griffith.truckflowapp.model.RecentBooking
 import kotlinx.coroutines.flow.Flow
 
@@ -30,6 +29,6 @@ class RoomBookingRepository(
         val booking = dao.findById(bookingId) ?: return
 
         // Removes the labour requirement and changes the booking status to confirmed.
-        dao.update(booking.copy(needsLabour = false, status = BookingStatus.CONFIRMED))
+        dao.update(booking.copy(needsLabour = false))
     }
 }
