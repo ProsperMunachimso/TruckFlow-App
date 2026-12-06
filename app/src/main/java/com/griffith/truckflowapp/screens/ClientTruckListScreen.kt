@@ -62,20 +62,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// Temporary dashboard figures used to test the interface without a server connection.
-// These are sample values, not totals calculated from the bookings shown below.
-private val sampleMetrics = DashboardMetrics(
-    activeShipments = 3,
-    completedDeliveries = 12,
-    labourRequestsPending = 4,
-    totalSpend = 15400.0
-)
-
 // Main client dashboard adapted from the existing TruckFlow React dashboard.
 // It keeps the same general information hierarchy: greeting, summary metrics,
 // common actions, and recent bookings. The desktop booking table becomes a vertical
 // list of cards because a full-width table is difficult to read on a phone.
-// This screen currently demonstrates the interface using sample data.
+// I retrieve bookings from Room and calculate the dashboard metrics dynamically.
 @Composable
 fun ClientTruckListScreen(
     onNavigateToCreateBooking: () -> Unit,
@@ -86,14 +77,36 @@ fun ClientTruckListScreen(
     // The Android Context is required to launch external apps and Activities from Compose button click handlers.
     val context = LocalContext.current
 
-    // I used the fixed sample data while the mobile app is not connected to the API.
-    // I used remember because it retains the same references across recompositions.
-    // I use sample metrics until the app is connected to the backend.
-    val metrics = remember { sampleMetrics }
-
     // I observe bookings from the Room repository so the dashboard automatically updates whenever booking data changes.
     val bookings by RepositoryProvider.bookings.observeBookings()
         .collectAsStateWithLifecycle(initialValue = emptyList())
+
+    // I calculate the dashboard metrics using the bookings stored in Room.
+    // The metrics are recalculated whenever the booking list changes.
+    val metrics = remember(bookings) {
+        DashboardMetrics(
+
+            // Counts bookings that are still active.
+            activeShipments = bookings.count {
+                it.status == BookingStatus.PENDING ||
+                        it.status == BookingStatus.CONFIRMED ||
+                        it.status == BookingStatus.IN_TRANSIT
+            },
+
+            // Counts bookings that have been delivered.
+            completedDeliveries = bookings.count {
+                it.status == BookingStatus.DELIVERED
+            },
+
+            // Counts pending bookings that still require labour.
+            labourRequestsPending = bookings.count {
+                it.needsLabour && it.status == BookingStatus.PENDING
+            },
+
+            // This remains a placeholder until booking prices are implemented.
+            totalSpend = 15400.0
+        )
+    }
 
     // This stores the time when the bookings were last refreshed.
     var lastRefreshedText by remember {

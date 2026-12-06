@@ -54,6 +54,7 @@ import com.griffith.truckflowapp.sensors.rememberLocationPicker
 import java.util.Calendar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.rememberCoroutineScope
+import com.griffith.truckflowapp.data.IdGenerator
 import com.griffith.truckflowapp.data.RepositoryProvider
 import kotlinx.coroutines.launch
 
@@ -221,7 +222,7 @@ fun CreateBookingScreen(onNavigateBack: () -> Unit) {
         if (isValid) {
             // I create a booking using the details entered by the client.
             val newBooking = RecentBooking(
-                id = MockBookingRepository.nextBookingId(),
+                id = IdGenerator.newBookingId(),
                 pickup = pickup.trim(),
                 delivery = delivery.trim(),
                 status = BookingStatus.PENDING,

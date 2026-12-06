@@ -54,19 +54,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.griffith.truckflowapp.data.RepositoryProvider
+import com.griffith.truckflowapp.model.BookingStatus
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-// I created sample statistics to display on the Truck Owner dashboard.
-// These will be replaced with actual data when the features are connected.
-private val sampleOwnerMetrics = OwnerMetrics(
-    myTrucks = 3,
-    bookingRequests = 5,
-    activeBookings = 8,
-    monthlyRevenue = 8500.0
-)
 
 
 // This function displays the Truck Owner dashboard.
@@ -80,12 +72,38 @@ fun TruckOwnerDashboardScreen(
     onNavigateToBookingRequests: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // I use sample metrics until the dashboard statistics are implemented.
-    val metrics = remember { sampleOwnerMetrics }
 
     // I observe trucks from the Room repository so the dashboard automatically updates when trucks are added or modified.
     val trucks by RepositoryProvider.trucks.observeTrucks()
         .collectAsStateWithLifecycle(initialValue = emptyList())
+
+    // I observe bookings from Room to calculate the owner's booking statistics.
+    val bookings by RepositoryProvider.bookings.observeBookings()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+
+    // I calculate the dashboard metrics using the trucks and bookings stored in Room.
+    // The metrics are recalculated whenever either list changes.
+    val metrics = remember(trucks, bookings) {
+        OwnerMetrics(
+
+            // Counts all trucks stored in the database.
+            myTrucks = trucks.size,
+
+            // Counts booking requests that are awaiting confirmation.
+            bookingRequests = bookings.count {
+                it.status == BookingStatus.PENDING
+            },
+
+            // Counts confirmed bookings and shipments in transit.
+            activeBookings = bookings.count {
+                it.status == BookingStatus.CONFIRMED ||
+                        it.status == BookingStatus.IN_TRANSIT
+            },
+
+            // This remains a placeholder until booking prices are implemented.
+            monthlyRevenue = 8500.0
+        )
+    }
 
     // This stores the time when the dashboard was last refreshed.
     var lastRefreshedText by remember {
@@ -175,7 +193,7 @@ fun TruckOwnerDashboardScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         MetricCard(
                             icon = Icons.Filled.LocalShipping,
-                            value = trucks.size.toString(),
+                            value = metrics.myTrucks.toString(),
                             label = "My Trucks",
                             iconTint = MaterialTheme.colorScheme.primary,
                             caption = "All listings",

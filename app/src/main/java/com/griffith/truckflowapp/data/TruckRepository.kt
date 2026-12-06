@@ -18,6 +18,6 @@ interface TruckRepository {
     suspend fun updateTruckAvailability(truckId: String, isAvailable: Boolean)
 
 //    // This generates an ID for each new truck.
-//    fun nextTruckId(): String
+//    fun nextTruckId(): Stringt
     suspend fun refresh()
 }
