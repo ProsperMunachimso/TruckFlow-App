@@ -32,6 +32,7 @@ import com.griffith.truckflowapp.screens.MyTrucksScreen
 import com.griffith.truckflowapp.ui.theme.ThemeMode
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import com.griffith.truckflowapp.data.RepositoryProvider
 import com.griffith.truckflowapp.screens.BookingRequestsScreen
 import com.griffith.truckflowapp.screens.LabourerDashboardScreen
 
@@ -44,6 +45,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // I use enableEdgeToEdge to allow the app to draw behind the system bars.
         enableEdgeToEdge()
+        // I initialise the repositories before loading the UI so all screens can access the Room database through the RepositoryProvider.
+        RepositoryProvider.initialize(applicationContext)
 
         // This sets up the application's interface using Jetpack Compose.
         setContent {
