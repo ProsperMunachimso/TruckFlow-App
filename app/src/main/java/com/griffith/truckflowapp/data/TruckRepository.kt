@@ -12,13 +12,12 @@ interface TruckRepository {
     fun observeTrucks(): Flow<List<Truck>>
 
     // This function adds a new truck to the list.
-    fun addTruck(truck: Truck)
+    suspend fun addTruck(truck: Truck)
 
     // This function updates whether a particular truck is available.
-    fun updateTruckAvailability(truckId: String, isAvailable: Boolean)
+    suspend fun updateTruckAvailability(truckId: String, isAvailable: Boolean)
 
-    // This generates an ID for each new truck.
-    fun nextTruckId(): String
-
+//    // This generates an ID for each new truck.
+//    fun nextTruckId(): String
     suspend fun refresh()
 }
