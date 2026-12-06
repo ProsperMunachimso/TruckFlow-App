@@ -40,10 +40,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.griffith.truckflowapp.data.MockBookingRepository
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.griffith.truckflowapp.data.RepositoryProvider
 import com.griffith.truckflowapp.model.RecentBooking
 import com.griffith.truckflowapp.screens.components.BookingStatusChip
 import com.griffith.truckflowapp.ui.theme.TruckFlowAppTheme
+import androidx.compose.runtime.getValue
 
 // Activity responsible for displaying the details of a selected booking.
 // It is kept as a separate Activity to demonstrate explicit Intent navigation.
@@ -52,17 +54,26 @@ class BookingDetailsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Get the booking ID sent from the screen that opened this Activity.
+        // I initialise the repositories before accessing the database.
+        RepositoryProvider.initialize(applicationContext)
+
+        // Get the booking ID passed through the explicit Intent.
         val bookingId = intent.getStringExtra(EXTRA_BOOKING_ID)
 
-        // Use the ID to find the correct booking in the repository.
-        // If no ID was passed, display the first available booking instead.
-        val booking = bookingId?.let { MockBookingRepository.findById(it) }
-            ?: MockBookingRepository.getFirstBooking()
-
-        // Set the Compose UI content for this Activity.
         setContent {
             TruckFlowAppTheme {
+
+                // I observe bookings from Room to retrieve the selected booking.
+                val bookings by RepositoryProvider.bookings.observeBookings()
+                    .collectAsStateWithLifecycle(initialValue = emptyList())
+
+                // Find the selected booking using its ID.
+                val booking = if (bookingId != null) {
+                    bookings.find { it.id == bookingId }
+                } else {
+                    bookings.firstOrNull()
+                }
+
                 BookingDetailsScreen(
                     booking = booking,
                     onNavigateBack = { finish() }

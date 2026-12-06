@@ -45,8 +45,11 @@ import com.griffith.truckflowapp.model.BookingStatus
 import com.griffith.truckflowapp.model.RecentBooking
 import com.griffith.truckflowapp.screens.components.BookingStatusChip
 import com.griffith.truckflowapp.screens.components.RefreshHeader
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.griffith.truckflowapp.data.RepositoryProvider
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -56,20 +59,6 @@ enum class BookingTab(val title: String) {
     UPCOMING("Upcoming"),
     PAST("Past")
 }
-
-// I created sample bookings to test how upcoming and past bookings
-// are displayed before connecting the app to the backend.
-private val allSampleBookings = listOf(
-    // Upcoming bookings
-    RecentBooking("BK-ABC123", "Dublin", "Galway", BookingStatus.CONFIRMED, "15 Nov 2026"),
-    RecentBooking("BK-DEF456", "Cork", "Blanchardstown", BookingStatus.PENDING, "20 Nov 2026"),
-    RecentBooking("BK-GHI789", "Limerick", "Dun Laoghaire", BookingStatus.IN_TRANSIT, "3 Dec 2026"),
-
-    // Past bookings
-    RecentBooking("BK-JKL012", "Dublin", "Cork", BookingStatus.DELIVERED, "5 Nov 2026"),
-    RecentBooking("BK-MNO345", "Galway", "Dublin", BookingStatus.DELIVERED, "1 Nov 2026"),
-    RecentBooking("BK-PQR678", "Belfast", "Dublin", BookingStatus.CANCELLED, "28 Oct 2026")
-)
 
 // I used these statuses to identify which bookings are still active.
 private val upcomingStatuses = setOf(
@@ -87,6 +76,13 @@ fun MyBookingsScreen(
     onNavigateToTrackShipment: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+
+    // I observe bookings from Room so the screen updates when bookings change.
+    val bookings by RepositoryProvider.bookings.observeBookings()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val scope = rememberCoroutineScope()
+
     // I used remember to keep track of the selected tab.
     // The Upcoming tab is selected when the screen first opens.
     var selectedTab by remember { mutableStateOf(BookingTab.UPCOMING) }
@@ -98,10 +94,10 @@ fun MyBookingsScreen(
         )
     }
 
-// This tracks whether a refresh is currently in progress.
+    // This tracks whether a refresh is currently in progress.
     var isRefreshing by remember { mutableStateOf(false) }
 
-// I use a short delay to simulate the refresh process.
+    // I use a short delay to simulate the refresh process.
     LaunchedEffect(isRefreshing) {
         if (isRefreshing) {
             delay(800)
@@ -109,12 +105,13 @@ fun MyBookingsScreen(
         }
     }
 
-    // Filter the bookings based on their current status.
-    val upcoming = remember {
-        allSampleBookings.filter { it.status in upcomingStatuses }
+    // I filter bookings based on their current status.
+    val upcoming = remember(bookings) {
+        bookings.filter { it.status in upcomingStatuses }
     }
-    val past = remember {
-        allSampleBookings.filter { it.status !in upcomingStatuses }
+
+    val past = remember(bookings) {
+        bookings.filter { it.status !in upcomingStatuses }
     }
 
     // Display bookings based on the tab selected by the user.
@@ -150,7 +147,6 @@ fun MyBookingsScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-
             // I use RefreshHeader to display the booking heading and refresh status.
             RefreshHeader(
                 title = "My Bookings",
@@ -158,15 +154,23 @@ fun MyBookingsScreen(
                 lastRefreshedText = lastRefreshedText,
                 isRefreshing = isRefreshing,
                 onShakeRefresh = {
-
-                    // This prevents another refresh while one is in progress.
+                    // This prevents multiple refreshes from running at the same time.
                     if (!isRefreshing) {
                         isRefreshing = true
+                        scope.launch {
+                            try {
+                                // I call the repository's refresh function for future backend integration.
+                                RepositoryProvider.bookings.refresh()
+                                // This updates the time when the bookings were last refreshed.
+                                lastRefreshedText = SimpleDateFormat(
+                                    "HH:mm:ss", Locale.getDefault()
+                                ).format(Date())
 
-                        // This updates the last refresh time.
-                        lastRefreshedText = SimpleDateFormat(
-                            "HH:mm:ss", Locale.getDefault()
-                        ).format(Date())
+                            } finally {
+                                // This resets the refresh status even if an error occurs.
+                                isRefreshing = false
+                            }
+                        }
                     }
                 },
                 modifier = Modifier

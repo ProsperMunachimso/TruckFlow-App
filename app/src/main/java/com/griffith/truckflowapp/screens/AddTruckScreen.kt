@@ -38,14 +38,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.griffith.truckflowapp.data.MockTruckRepository
+import com.griffith.truckflowapp.data.IdGenerator
+import com.griffith.truckflowapp.data.RepositoryProvider
 import com.griffith.truckflowapp.model.Truck
+import kotlinx.coroutines.launch
 
 // These are the truck types the owner can select from the dropdown.
 private val truckTypes = listOf(
@@ -57,7 +60,7 @@ private val truckTypes = listOf(
 )
 
 // This function displays the form for adding a new truck.
-// It validates the details and saves the truck in MockTruckRepository.
+// I validate the owner's input and save the truck to the Room database.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddTruckScreen(onNavigateBack: () -> Unit) {
@@ -78,6 +81,9 @@ fun AddTruckScreen(onNavigateBack: () -> Unit) {
 
     // I use this to store the truck after it has been added successfully.
     var addedTruck by remember { mutableStateOf<Truck?>(null) }
+
+    // I use a coroutine scope to save trucks without blocking the UI.
+    val scope = rememberCoroutineScope()
 
     // This function checks the form details before adding a truck.
     fun validateAndSubmit() {
@@ -118,18 +124,18 @@ fun AddTruckScreen(onNavigateBack: () -> Unit) {
 
             // I create a Truck object using the details entered by the owner.
             val newTruck = Truck(
-                id = MockTruckRepository.nextTruckId(),
+                id = IdGenerator.newTruckId(),
                 type = selectedType,
                 capacityKg = capacity.toInt(),
                 pricePerDay = price.toDouble(),
                 isAvailable = isAvailable
             )
-
-            // This saves the truck in the shared repository.
-            MockTruckRepository.addTruck(newTruck)
-
-            // I store the added truck so its details can be displayed below.
-            addedTruck = newTruck
+            // I save the truck to the Room database through the repository.
+            scope.launch {
+                RepositoryProvider.trucks.addTruck(newTruck)
+                // I store the added truck after it has been saved successfully.
+                addedTruck = newTruck
+            }
         }
     }
 

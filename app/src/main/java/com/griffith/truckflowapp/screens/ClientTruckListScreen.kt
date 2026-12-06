@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -51,7 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.griffith.truckflowapp.data.MockBookingRepository
+import com.griffith.truckflowapp.data.RepositoryProvider
 import com.griffith.truckflowapp.model.BookingStatus
 import com.griffith.truckflowapp.model.DashboardMetrics
 import com.griffith.truckflowapp.model.RecentBooking
@@ -60,8 +59,6 @@ import com.griffith.truckflowapp.screens.components.MetricCard
 import com.griffith.truckflowapp.screens.components.RefreshHeader
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 
@@ -94,8 +91,8 @@ fun ClientTruckListScreen(
     // I use sample metrics until the app is connected to the backend.
     val metrics = remember { sampleMetrics }
 
-    // I observe the shared repository so the dashboard updates when bookings change.
-    val bookings by MockBookingRepository.observeBookings()
+    // I observe bookings from the Room repository so the dashboard automatically updates whenever booking data changes.
+    val bookings by RepositoryProvider.bookings.observeBookings()
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
     // This stores the time when the bookings were last refreshed.
@@ -146,13 +143,17 @@ fun ClientTruckListScreen(
                     // This prevents multiple refreshes from running at the same time.
                     if (!isRefreshing) {
                         isRefreshing = true
-
                         scope.launch {
                             try {
-                                // I refresh the bookings from the shared repository.
-                                MockBookingRepository.refresh()
-                                // This updates the timestamp after the refresh completes.
-                                lastRefreshedText = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+                                // I keep the refresh function for future backend integration.
+                                // Room automatically updates the bookings when data changes.
+                                RepositoryProvider.bookings.refresh()
+
+                                // This updates the last refresh timestamp.
+                                lastRefreshedText = SimpleDateFormat(
+                                    "HH:mm:ss", Locale.getDefault()
+                                ).format(Date())
+
                             } finally {
                                 // This resets the refresh status when the operation ends.
                                 isRefreshing = false

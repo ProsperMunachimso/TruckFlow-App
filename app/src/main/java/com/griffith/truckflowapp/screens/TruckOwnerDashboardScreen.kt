@@ -52,6 +52,8 @@ import com.griffith.truckflowapp.ui.theme.SuccessGreen
 import com.griffith.truckflowapp.ui.theme.TruckFlowAppTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.griffith.truckflowapp.data.RepositoryProvider
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -66,12 +68,6 @@ private val sampleOwnerMetrics = OwnerMetrics(
     monthlyRevenue = 8500.0
 )
 
-// These sample trucks are used to populate the dashboard for now.
-private val sampleTrucks = listOf(
-    Truck("TRK-001", "3 Ton Truck", 1500, 450.0, isAvailable = true),
-    Truck("TRK-002", "5 Ton Truck", 2500, 650.0, isAvailable = true),
-    Truck("TRK-003", "8 Ton Truck", 4000, 850.0, isAvailable = false)
-)
 
 // This function displays the Truck Owner dashboard.
 // It shows the owner's statistics, quick actions and truck listings.
@@ -84,9 +80,12 @@ fun TruckOwnerDashboardScreen(
     onNavigateToBookingRequests: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // I use remember to keep the sample data available during recomposition.
+    // I use sample metrics until the dashboard statistics are implemented.
     val metrics = remember { sampleOwnerMetrics }
-    val trucks = remember { sampleTrucks }
+
+    // I observe trucks from the Room repository so the dashboard automatically updates when trucks are added or modified.
+    val trucks by RepositoryProvider.trucks.observeTrucks()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
 
     // This stores the time when the dashboard was last refreshed.
     var lastRefreshedText by remember {
@@ -176,7 +175,7 @@ fun TruckOwnerDashboardScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         MetricCard(
                             icon = Icons.Filled.LocalShipping,
-                            value = metrics.myTrucks.toString(),
+                            value = trucks.size.toString(),
                             label = "My Trucks",
                             iconTint = MaterialTheme.colorScheme.primary,
                             caption = "All listings",
@@ -289,7 +288,8 @@ fun TruckOwnerDashboardScreen(
 
             // I used items() to create a preview card for each truck.
             // LazyColumn handles displaying the cards as the user scrolls.
-            items(trucks) { truck ->
+            // I use the truck ID as a unique key for each truck card.
+            items(trucks, key = { it.id }) { truck ->
                 TruckPreviewCard(truck = truck)
             }
         }

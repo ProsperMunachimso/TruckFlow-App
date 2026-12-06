@@ -35,6 +35,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -42,9 +43,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.griffith.truckflowapp.data.MockBookingRepository
+import com.griffith.truckflowapp.data.RepositoryProvider
 import com.griffith.truckflowapp.model.BookingStatus
 import com.griffith.truckflowapp.model.RecentBooking
 import com.griffith.truckflowapp.screens.components.BookingStatusChip
+import kotlinx.coroutines.launch
 
 // This screen shows labourers the bookings that require loading or unloading assistance.
 // Accepting a job updates its status in the shared repository, so the change is also
@@ -56,10 +59,11 @@ fun LabourerDashboardScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    // I use a coroutine scope to accept jobs without blocking the UI.
+    val scope = rememberCoroutineScope()
 
-    // I collect the bookings as lifecycle-aware state so the screen updates
-    // automatically whenever a booking changes in the repository.
-    val bookings by MockBookingRepository.observeBookings()
+    // I observe bookings from the Room repository so the screen automatically updates whenever a booking changes.
+    val bookings by RepositoryProvider.bookings.observeBookings()
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
     // Only show pending bookings for which the client requested labour.
@@ -150,17 +154,14 @@ fun LabourerDashboardScreen(
                     LabourJobCard(
                         booking = booking,
                         onAccept = {
-                            // Update the shared repository rather than only removing
-                            // the card locally. Other screens can then observe the change.
-                            MockBookingRepository.acceptLabourJob(booking.id)
-
-                            // The accepted job disappears from this list, so I show
-                            // a message to make it clear that the action succeeded.
-                            Toast.makeText(
-                                context,
-                                "Job accepted — see it in the client's dashboard",
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            // I update the booking in Room through the shared repository.
+                            scope.launch {
+                                RepositoryProvider.bookings.acceptLabourJob(booking.id)
+                                // Displays a confirmation message after accepting the job.
+                                Toast.makeText(
+                                    context, "Job accepted — see it in the client's dashboard", Toast.LENGTH_SHORT
+                                ).show()
+                            }
                         }
                     )
                 }

@@ -36,13 +36,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.griffith.truckflowapp.data.MockBookingRepository
+import com.griffith.truckflowapp.data.RepositoryProvider
 import com.griffith.truckflowapp.model.RecentBooking
 import com.griffith.truckflowapp.screens.components.BookingStatusChip
 
 // Displays the booking requests available to a Truck Owner.
-// Bookings are currently retrieved from the shared MockBookingRepository.
-// In a later version, the repository can filter bookings for a specific owner.
+// I retrieve the bookings from the Room repository.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookingRequestsScreen(
@@ -50,10 +49,8 @@ fun BookingRequestsScreen(
     onBookingClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Observe the booking list from the repository.
-    // collectAsStateWithLifecycle updates the UI when the data changes
-    // and respects the Activity or screen lifecycle.
-    val bookings by MockBookingRepository.observeBookings()
+    // I observe bookings from Room so new booking requests appear automatically.
+    val bookings by RepositoryProvider.bookings.observeBookings()
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
     // Scaffold provides the main screen structure, including the top app bar

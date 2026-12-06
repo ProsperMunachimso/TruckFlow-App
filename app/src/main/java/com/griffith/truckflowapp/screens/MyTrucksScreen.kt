@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -44,7 +45,9 @@ import com.griffith.truckflowapp.model.Truck
 import com.griffith.truckflowapp.screens.components.RefreshHeader
 import com.griffith.truckflowapp.ui.theme.SuccessGreen
 import androidx.compose.runtime.setValue
+import com.griffith.truckflowapp.data.RepositoryProvider
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -57,11 +60,12 @@ fun MyTrucksScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-
-    // I collect the truck list from the shared repository.
-    // The UI updates automatically whenever the list changes.
-    val trucks by MockTruckRepository.observeTrucks()
+    // I observe trucks from the Room repository so the UI automatically updates whenever truck data changes.
+    val trucks by RepositoryProvider.trucks.observeTrucks()
         .collectAsStateWithLifecycle(initialValue = emptyList())
+
+    // I use a coroutine scope to perform database operations without blocking the UI.
+    val scope = rememberCoroutineScope()
 
     // This stores the time when the truck list was last refreshed.
     var lastRefreshedText by remember {
@@ -72,14 +76,6 @@ fun MyTrucksScreen(
 
     // This tracks whether a refresh is currently in progress.
     var isRefreshing by remember { mutableStateOf(false) }
-
-    // I use a short delay to simulate the refresh process.
-    LaunchedEffect(isRefreshing) {
-        if (isRefreshing) {
-            delay(800)
-            isRefreshing = false
-        }
-    }
 
     // Scaffold provides the main layout and top navigation bar.
     Scaffold(
@@ -161,13 +157,25 @@ fun MyTrucksScreen(
                         lastRefreshedText = lastRefreshedText,
                         isRefreshing = isRefreshing,
                         onShakeRefresh = {
-
                             // This prevents multiple refreshes from running at the same time.
                             if (!isRefreshing) {
                                 isRefreshing = true
 
-                                // This updates the last refresh time.
-                                lastRefreshedText = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+                                scope.launch {
+                                    try {
+                                        // I keep the refresh function for future backend integration.
+                                        RepositoryProvider.trucks.refresh()
+
+                                        // This updates the last refresh time.
+                                        lastRefreshedText = SimpleDateFormat(
+                                            "HH:mm:ss", Locale.getDefault()
+                                        ).format(Date())
+
+                                    } finally {
+                                        // This resets the refresh status when the operation ends.
+                                        isRefreshing = false
+                                    }
+                                }
                             }
                         },
                         modifier = Modifier.padding(top = 16.dp)
@@ -179,13 +187,14 @@ fun MyTrucksScreen(
                 items(trucks, key = { it.id }) { truck ->
                     TruckManagementCard(
                         truck = truck,
-
-                        // This sends the updated availability to the repository.
+                        // I update the truck's availability in the Room database.
                         onAvailabilityChange = { isAvailable ->
-                            MockTruckRepository.updateTruckAvailability(
-                                truckId = truck.id,
-                                isAvailable = isAvailable
-                            )
+                            scope.launch {
+                                RepositoryProvider.trucks.updateTruckAvailability(
+                                    truckId = truck.id,
+                                    isAvailable = isAvailable
+                                )
+                            }
                         }
                     )
                 }

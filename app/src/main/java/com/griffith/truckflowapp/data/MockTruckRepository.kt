@@ -45,20 +45,15 @@ object MockTruckRepository : TruckRepository {
         ]
         refreshCounter++
 
-        // I create a new truck using the next available truck ID.
-        val newTruck = sampleTruck.copy(id = nextTruckId())
-
-        // This adds the new truck to the shared repository.
-        addTruck(newTruck)
     }
 
     // I add the new truck to the existing list using update.
-    override fun addTruck(truck: Truck) {
+    override suspend fun addTruck(truck: Truck) {
         _trucks.update { current -> current + truck }
     }
 
     // This finds the truck by its ID and changes its availability.
-    override fun updateTruckAvailability(truckId: String, isAvailable: Boolean) {
+    override suspend fun updateTruckAvailability(truckId: String, isAvailable: Boolean) {
         _trucks.update { current ->
 
             // I use map to update the matching truck while keeping the others unchanged.
@@ -66,18 +61,5 @@ object MockTruckRepository : TruckRepository {
                 if (truck.id == truckId) truck.copy(isAvailable = isAvailable) else truck
             }
         }
-    }
-
-    // This function generates the next truck ID.
-    // I use the highest existing number instead of the list size.
-    override fun nextTruckId(): String {
-
-        // This extracts the numeric part of each ID and finds the highest value.
-        val maxNumber = _trucks.value
-            .mapNotNull { it.id.removePrefix("TRK-").toIntOrNull() }
-            .maxOrNull() ?: 0
-
-        // I added one to the highest number and format it with leading zeros.
-        return "TRK-${(maxNumber + 1).toString().padStart(3, '0')}"
     }
 }

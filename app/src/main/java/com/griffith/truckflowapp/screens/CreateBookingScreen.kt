@@ -53,6 +53,9 @@ import com.griffith.truckflowapp.model.RecentBooking
 import com.griffith.truckflowapp.sensors.rememberLocationPicker
 import java.util.Calendar
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.rememberCoroutineScope
+import com.griffith.truckflowapp.data.RepositoryProvider
+import kotlinx.coroutines.launch
 
 // I adapted this booking form from the CreateBooking page in my TruckFlow web app.
 // Instead of opening a separate Activity, I made it a Compose navigation destination.
@@ -102,7 +105,8 @@ fun CreateBookingScreen(onNavigateBack: () -> Unit) {
     // It is only a local UI result, no booking is sent to the server yet.
     var showSuccess by remember { mutableStateOf(false) }
     val context = LocalContext.current
-
+    // I use a coroutine scope to save bookings without blocking the UI.
+    val scope = rememberCoroutineScope()
     // Requests the current location and updates the pickup field when successful.
     val requestLocation = rememberLocationPicker(
         onLocationPicked = { address ->
@@ -224,12 +228,12 @@ fun CreateBookingScreen(onNavigateBack: () -> Unit) {
                 pickupDate = pickupDate,
                 needsLabour = needLoading || needUnloading
             )
-
-            // I save the booking to the shared repository.
-            MockBookingRepository.addBooking(newBooking)
-
-            // This displays the booking confirmation card.
-            showSuccess = true
+            // I save the booking to the Room database through the repository.
+            scope.launch {
+                RepositoryProvider.bookings.addBooking(newBooking)
+                // Displays the confirmation card after the booking is saved.
+                showSuccess = true
+            }
         }
     }
 
