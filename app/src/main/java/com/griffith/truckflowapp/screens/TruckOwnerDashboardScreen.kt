@@ -71,6 +71,7 @@ fun TruckOwnerDashboardScreen(
     onNavigateToMyTrucks: () -> Unit,
     onNavigateToBookingRequests: () -> Unit,
     onLogout: () -> Unit,
+    userName: String,
     modifier: Modifier = Modifier
 ) {
 
@@ -165,7 +166,7 @@ fun TruckOwnerDashboardScreen(
             item {
                 RefreshHeader(
                     title = "My Fleet",
-                    subtitle = "Welcome back, Prosper! Here's how your trucks are doing.",
+                    subtitle = "Welcome back, $userName! Here's how your trucks are doing.",
                     lastRefreshedText = lastRefreshedText,
                     isRefreshing = isRefreshing,
                     onShakeRefresh = {
@@ -422,7 +423,8 @@ private fun TruckOwnerDashboardPreview() {
             onNavigateToAddTruck = {},
             onNavigateToMyTrucks = {},
             onNavigateToBookingRequests = {},
-            onLogout = {}
+            onLogout = {},
+            userName = ""
         )
     }
 }

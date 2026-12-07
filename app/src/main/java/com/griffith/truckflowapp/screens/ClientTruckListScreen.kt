@@ -80,6 +80,7 @@ fun ClientTruckListScreen(
     onNavigateToTrackShipment: (String) -> Unit,
     onNavigateToMyBookings: () -> Unit,
     onLogout: () -> Unit,
+    userName: String,
     modifier: Modifier = Modifier
 ) {
     // The Android Context is required to launch external apps and Activities from Compose button click handlers.
@@ -187,7 +188,7 @@ fun ClientTruckListScreen(
             item {
                 RefreshHeader(
                     title = "Dashboard",
-                    subtitle = "Welcome back, Prosper! Here's an overview of your operations.",
+                    subtitle = "Welcome back, $userName! Here's an overview of your operations.",
                     lastRefreshedText = lastRefreshedText,
                     isRefreshing = isRefreshing,
                     onShakeRefresh = {
@@ -487,7 +488,8 @@ private fun ClientTruckListScreenPreview() {
             onNavigateToCreateBooking = {},
             onNavigateToTrackShipment = {},
             onNavigateToMyBookings = {},
-            onLogout = {}
+            onLogout = {},
+            userName = ""
         )
     }
 }

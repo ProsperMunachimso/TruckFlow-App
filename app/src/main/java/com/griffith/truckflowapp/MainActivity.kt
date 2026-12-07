@@ -42,6 +42,7 @@ import com.griffith.truckflowapp.screens.RegisterScreen
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.griffith.truckflowapp.data.Session
 import kotlinx.coroutines.launch
 
@@ -109,6 +110,9 @@ fun TruckFlowApp(
     val sessionManager = remember {
         SessionManager(context.applicationContext)
     }
+    // I observe the current session to retrieve the logged-in user's details.
+    val currentSession by sessionManager.session
+        .collectAsStateWithLifecycle(initialValue = null)
 
     // Stores the validated session and tracks the initial session check.
     var session by remember { mutableStateOf<Session?>(null) }
@@ -264,7 +268,9 @@ fun TruckFlowApp(
                     navController.navigate(NavRoutes.MY_BOOKINGS)
                 },
                 // Clears the session and returns the client to the login screen.
-                onLogout = performLogout
+                onLogout = performLogout,
+                // Passes the logged-in user's name to the dashboard.
+                userName = currentSession?.userName ?: "User"
             )
         }
 
@@ -363,7 +369,15 @@ fun TruckFlowApp(
 //                    ).show()
                 },
                 // Clears the session and returns the client to the login screen.
-                onLogout = performLogout
+                onLogout = performLogout,
+                // Passes the logged-in user's name to the dashboard.
+                // I capitalise the first letter of each word in the user's name.
+                // If no session is available, the name defaults to "User".
+                userName = currentSession?.userName
+                    ?.trim()
+                    ?.split(" ")
+                    ?.joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() }
+                    } ?: "User"
             )
         }
 
