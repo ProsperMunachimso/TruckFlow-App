@@ -59,17 +59,18 @@ import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 
 // This function displays the Truck Owner dashboard.
 // It shows the owner's statistics, quick actions and truck listings.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TruckOwnerDashboardScreen(
-    onNavigateBack: () -> Unit,
+//    onNavigateBack: () -> Unit,
     onNavigateToAddTruck: () -> Unit,
     onNavigateToMyTrucks: () -> Unit,
     onNavigateToBookingRequests: () -> Unit,
+    onLogout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
 
@@ -128,13 +129,12 @@ fun TruckOwnerDashboardScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Truck Owner") },
-
-                // This button takes the user back to the previous screen.
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
+                // Displays the logout action in the top-right corner.
+                actions = {
+                    IconButton(onClick = onLogout) {
                         Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                            contentDescription = "Logout"
                         )
                     }
                 },
@@ -418,10 +418,11 @@ private fun TruckAvailabilityChip(isAvailable: Boolean) {
 private fun TruckOwnerDashboardPreview() {
     TruckFlowAppTheme {
         TruckOwnerDashboardScreen(
-            onNavigateBack = {},
+//            onNavigateBack = {},
             onNavigateToAddTruck = {},
             onNavigateToMyTrucks = {},
-            onNavigateToBookingRequests = {}
+            onNavigateToBookingRequests = {},
+            onLogout = {}
         )
     }
 }

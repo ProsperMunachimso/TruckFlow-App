@@ -42,19 +42,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.griffith.truckflowapp.data.MockBookingRepository
 import com.griffith.truckflowapp.data.RepositoryProvider
 import com.griffith.truckflowapp.model.BookingStatus
 import com.griffith.truckflowapp.model.RecentBooking
 import com.griffith.truckflowapp.screens.components.BookingStatusChip
 import kotlinx.coroutines.launch
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 
 // This screen shows labourers the bookings that require loading or unloading assistance.
 // Accepting a job removes the outstanding labour requirement without changing the booking status.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LabourerDashboardScreen(
-    onNavigateBack: () -> Unit,
+//    onNavigateBack: () -> Unit,
+    onLogout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -75,11 +76,12 @@ fun LabourerDashboardScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Labourer Dashboard") },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
+                // Displays the logout action in the top-right corner.
+                actions = {
+                    IconButton(onClick = onLogout) {
                         Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                            contentDescription = "Logout"
                         )
                     }
                 },

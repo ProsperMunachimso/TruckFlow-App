@@ -40,8 +40,10 @@ import com.griffith.truckflowapp.screens.LabourerDashboardScreen
 import com.griffith.truckflowapp.screens.LoginScreen
 import com.griffith.truckflowapp.screens.RegisterScreen
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import com.griffith.truckflowapp.data.Session
+import kotlinx.coroutines.launch
 
 // This class is for starting the application and setting up the main layout.
 // I used a single Activity with Compose Navigation to manage the different screens.
@@ -163,6 +165,25 @@ fun TruckFlowApp(
         session?.role?.let { dashboardRoute(it) } ?: NavRoutes.LOGIN
     }
 
+    // I use a shared coroutine scope to handle logout from all three dashboards.
+    val logoutScope = rememberCoroutineScope()
+
+    // This function clears the user's session and returns them to the login screen.
+    val performLogout: () -> Unit = {
+        logoutScope.launch {
+            // Removes the saved session from DataStore.
+            sessionManager.clearSession()
+            session = null
+            navController.navigate(NavRoutes.LOGIN) {
+                // Clears the navigation back stack so the user cannot return to the dashboard after logging out.
+                popUpTo(navController.graph.id) {
+                    inclusive = true
+                }
+                launchSingleTop = true // Prevents multiple instances of the login screen.
+            }
+        }
+    }
+
     // NavHost displays the current screen based on its navigation route.
     NavHost(
         navController = navController,
@@ -241,7 +262,9 @@ fun TruckFlowApp(
                 // Navigate to My Bookings to view all bookings.
                 onNavigateToMyBookings = {
                     navController.navigate(NavRoutes.MY_BOOKINGS)
-                }
+                },
+                // Clears the session and returns the client to the login screen.
+                onLogout = performLogout
             )
         }
 
@@ -302,10 +325,10 @@ fun TruckFlowApp(
         // This route opens the Truck Owner dashboard.
         composable(NavRoutes.OWNER_DASHBOARD) {
             TruckOwnerDashboardScreen(
-                // This takes the user back to the previous screen.
-                onNavigateBack = {
-                    navController.popBackStack()
-                },
+//                // This takes the user back to the previous screen.
+//                onNavigateBack = {
+//                    navController.popBackStack()
+//                },
 
                 // I used Toast messages temporarily because these
                 // screens have not been implemented yet.
@@ -338,7 +361,9 @@ fun TruckFlowApp(
 //                        "Booking Requests screen coming in Milestone 3",
 //                        android.widget.Toast.LENGTH_SHORT
 //                    ).show()
-                }
+                },
+                // Clears the session and returns the client to the login screen.
+                onLogout = performLogout
             )
         }
 
@@ -379,9 +404,11 @@ fun TruckFlowApp(
         // I use popBackStack() to return to the Truck Owner dashboard.
         composable(NavRoutes.LABOURER_DASHBOARD) {
             LabourerDashboardScreen(
-                onNavigateBack = {
-                    navController.popBackStack() // This takes the user back to the previous screen.
-                }
+//                onNavigateBack = {
+//                    navController.popBackStack() // This takes the user back to the previous screen.
+//                },
+                // Clears the session and returns the labourer to the login screen.
+                onLogout = performLogout
             )
         }
 
