@@ -13,7 +13,8 @@ data class Truck(
     val capacityKg: Int,         // The truck's capacity in kilograms
     val pricePerDay: Double,     // The daily rental price
     val isAvailable: Boolean,    // Whether the truck is available for booking
-    val imageUrl: String? = null // Optional image of the truck
+    val imageUrl: String? = null, // Optional image of the truck
+    val ownerId: String = ""
 )
 
 // This data class stores the summary statistics for the Truck Owner dashboard.

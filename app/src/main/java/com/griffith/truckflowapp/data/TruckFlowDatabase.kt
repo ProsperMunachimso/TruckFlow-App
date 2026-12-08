@@ -13,7 +13,7 @@ import com.griffith.truckflowapp.model.User
 // It stores bookings, trucks and registered users so their data can persist even after the application is closed.
 @Database(
     entities = [RecentBooking::class, Truck::class, User::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 
