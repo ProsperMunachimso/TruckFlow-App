@@ -13,6 +13,9 @@ class RoomTruckRepository(
     // Observes all trucks and allows the UI to update when truck data changes.
     override fun observeTrucks(): Flow<List<Truck>> = dao.observeAll()
 
+    // I use the filtered DAO query to retrieve only the owner's trucks.
+    override fun observeTrucksByOwner(ownerId: String): Flow<List<Truck>> = dao.observeByOwner(ownerId)
+
     // Stores a new truck using the details entered by the truck owner.
     override suspend fun addTruck(truck: Truck) {
         dao.insert(truck)

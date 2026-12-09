@@ -17,6 +17,10 @@ interface TruckDao {
     @Query("SELECT * FROM trucks ORDER BY rowid DESC")
     fun observeAll(): Flow<List<Truck>>
 
+    // Retrieves only the trucks belonging to the specified truck owner.
+    @Query("SELECT * FROM trucks WHERE ownerId = :ownerId ORDER BY rowid DESC")
+    fun observeByOwner(ownerId: String): Flow<List<Truck>>
+
     // Retrieves a specific truck using its ID.
     @Query("SELECT * FROM trucks WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): Truck?

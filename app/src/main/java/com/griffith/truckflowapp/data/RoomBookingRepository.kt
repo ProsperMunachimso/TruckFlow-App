@@ -12,6 +12,9 @@ class RoomBookingRepository(
     // Observes all bookings and automatically updates the UI when data changes.
     override fun observeBookings(): Flow<List<RecentBooking>> = dao.observeAll()
 
+    // I use the filtered DAO query to retrieve only the client's own bookings.
+    override fun observeBookingsByClient(clientId: String): Flow<List<RecentBooking>> = dao.observeByClient(clientId)
+
     override suspend fun refresh() {
         // Room automatically provides updated data when the database changes.
         // I kept this for future backend integration.

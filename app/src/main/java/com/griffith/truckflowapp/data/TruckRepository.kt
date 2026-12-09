@@ -11,6 +11,9 @@ interface TruckRepository {
     // This provides the truck list and updates it whenever the data changes.
     fun observeTrucks(): Flow<List<Truck>>
 
+    // Observes trucks belonging to a specific truck owner.
+    fun observeTrucksByOwner(ownerId: String): Flow<List<Truck>>
+
     // This function adds a new truck to the list.
     suspend fun addTruck(truck: Truck)
 

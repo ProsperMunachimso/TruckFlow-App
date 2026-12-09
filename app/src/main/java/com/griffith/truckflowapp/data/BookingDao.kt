@@ -19,6 +19,11 @@ interface BookingDao {
     @Query("SELECT * FROM bookings ORDER BY rowid DESC")
     fun observeAll(): Flow<List<RecentBooking>>
 
+    // Retrieves only the bookings created by the specified client.
+    // Room automatically emits updated results when their bookings change.
+    @Query("SELECT * FROM bookings WHERE clientId = :clientId ORDER BY rowid DESC")
+    fun observeByClient(clientId: String): Flow<List<RecentBooking>>
+
     // Retrieves a specific booking using its ID.
     @Query("SELECT * FROM bookings WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): RecentBooking?

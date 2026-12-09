@@ -13,6 +13,9 @@ interface BookingRepository {
     // Called when the user shakes the device to refresh bookings.
     // Room already provides live updates, so no manual refresh is needed.
     // This method can also support future backend integration.
+
+    // Observes bookings belonging to a specific client.
+    fun observeBookingsByClient(clientId: String): Flow<List<RecentBooking>>
     suspend fun refresh()
 
     // Adds a new booking using the details entered by the client.
