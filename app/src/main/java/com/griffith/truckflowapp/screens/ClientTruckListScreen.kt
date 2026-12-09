@@ -81,13 +81,15 @@ fun ClientTruckListScreen(
     onNavigateToMyBookings: () -> Unit,
     onLogout: () -> Unit,
     userName: String,
+    userId: String,
     modifier: Modifier = Modifier
 ) {
     // The Android Context is required to launch external apps and Activities from Compose button click handlers.
     val context = LocalContext.current
 
-    // I observe bookings from the Room repository so the dashboard automatically updates whenever booking data changes.
-    val bookings by RepositoryProvider.bookings.observeBookings()
+    // I use the logged-in client's ID to retrieve only their bookings.
+    // Room automatically updates the dashboard whenever their bookings change.
+    val bookings by RepositoryProvider.bookings.observeBookingsByClient(userId)
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
     // I calculate the dashboard metrics using the bookings stored in Room.
@@ -489,7 +491,8 @@ private fun ClientTruckListScreenPreview() {
             onNavigateToTrackShipment = {},
             onNavigateToMyBookings = {},
             onLogout = {},
-            userName = ""
+            userName = "",
+            userId = ""
         )
     }
 }

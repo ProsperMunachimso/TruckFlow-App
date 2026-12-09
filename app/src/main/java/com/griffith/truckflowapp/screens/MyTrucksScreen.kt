@@ -46,6 +46,7 @@ import com.griffith.truckflowapp.screens.components.RefreshHeader
 import com.griffith.truckflowapp.ui.theme.SuccessGreen
 import androidx.compose.runtime.setValue
 import com.griffith.truckflowapp.data.RepositoryProvider
+import com.griffith.truckflowapp.data.RepositoryProvider.trucks
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -58,10 +59,11 @@ import java.util.Locale
 @Composable
 fun MyTrucksScreen(
     onNavigateBack: () -> Unit,
+    userId: String,
     modifier: Modifier = Modifier
 ) {
-    // I observe trucks from the Room repository so the UI automatically updates whenever truck data changes.
-    val trucks by RepositoryProvider.trucks.observeTrucks()
+    // I retrieve only the trucks registered by the logged-in owner.
+    val trucks by RepositoryProvider.trucks.observeTrucksByOwner(userId)
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
     // I use a coroutine scope to perform database operations without blocking the UI.

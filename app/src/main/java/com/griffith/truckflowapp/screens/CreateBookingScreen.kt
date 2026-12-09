@@ -67,8 +67,10 @@ import kotlinx.coroutines.launch
 // that may be marked as experimental in the library version.
 
 @Composable
-fun CreateBookingScreen(onNavigateBack: () -> Unit) {
-
+fun CreateBookingScreen(
+    onNavigateBack: () -> Unit,
+    userId: String
+) {
     // I used mutableStateOf for each of the fields below so Compose can update the displayed value as the user types.
     // I used remember because it retains the value during normal recomposition.
     // Keeping separate variables makes it easier to validate each field individually.
@@ -162,6 +164,12 @@ fun CreateBookingScreen(onNavigateBack: () -> Unit) {
     // I run validation when Submit Booking is pressed, rather than showing errors
     // before the user has had a chance to fill out the form.
     fun validateAndSubmit() {
+        // Prevents bookings from being created without a valid user ID.
+        if (userId.isBlank()) {
+            Toast.makeText(context, "Please log in again", Toast.LENGTH_SHORT).show()
+            return
+        }
+
         // Pickup, delivery and pickup date are required. isBlank also catches
         // strings made entirely of spaces, not just completely empty strings.
         pickupError = if (pickup.isBlank()) "Pickup is required" else null
@@ -227,7 +235,8 @@ fun CreateBookingScreen(onNavigateBack: () -> Unit) {
                 delivery = delivery.trim(),
                 status = BookingStatus.PENDING,
                 pickupDate = pickupDate,
-                needsLabour = needLoading || needUnloading
+                needsLabour = needLoading || needUnloading,
+                clientId = userId
             )
             // I save the booking to the Room database through the repository.
             scope.launch {

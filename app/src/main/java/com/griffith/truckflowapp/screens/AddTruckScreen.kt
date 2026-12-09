@@ -1,5 +1,6 @@
 package com.griffith.truckflowapp.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,6 +50,7 @@ import com.griffith.truckflowapp.data.IdGenerator
 import com.griffith.truckflowapp.data.RepositoryProvider
 import com.griffith.truckflowapp.model.Truck
 import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalContext
 
 // These are the truck types the owner can select from the dropdown.
 private val truckTypes = listOf(
@@ -63,7 +65,10 @@ private val truckTypes = listOf(
 // I validate the owner's input and save the truck to the Room database.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddTruckScreen(onNavigateBack: () -> Unit) {
+fun AddTruckScreen(
+    onNavigateBack: () -> Unit,
+    userId: String
+) {
 
     // I use remember to store the values entered in the form.
     var selectedType by remember { mutableStateOf("") }
@@ -85,8 +90,17 @@ fun AddTruckScreen(onNavigateBack: () -> Unit) {
     // I use a coroutine scope to save trucks without blocking the UI.
     val scope = rememberCoroutineScope()
 
+    // I use the current context to display Toast messages.
+    val context = LocalContext.current
+
     // This function checks the form details before adding a truck.
     fun validateAndSubmit() {
+
+        // Prevents trucks from being added without a valid owner ID.
+        if (userId.isBlank()) {
+            Toast.makeText(context, "Please log in again", Toast.LENGTH_SHORT).show()
+            return
+        }
 
         // Checks that the owner has selected a truck type.
         typeError = if (selectedType.isBlank()) "Truck type is required" else null
@@ -128,7 +142,8 @@ fun AddTruckScreen(onNavigateBack: () -> Unit) {
                 type = selectedType,
                 capacityKg = capacity.toInt(),
                 pricePerDay = price.toDouble(),
-                isAvailable = isAvailable
+                isAvailable = isAvailable,
+                ownerId = userId // Associates the truck with the owner who added it.
             )
             // I save the truck to the Room database through the repository.
             scope.launch {

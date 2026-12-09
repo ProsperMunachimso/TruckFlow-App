@@ -72,11 +72,12 @@ fun TruckOwnerDashboardScreen(
     onNavigateToBookingRequests: () -> Unit,
     onLogout: () -> Unit,
     userName: String,
+    userId: String,
     modifier: Modifier = Modifier
 ) {
-
-    // I observe trucks from the Room repository so the dashboard automatically updates when trucks are added or modified.
-    val trucks by RepositoryProvider.trucks.observeTrucks()
+    // I retrieve only the trucks belonging to the logged-in truck owner.
+    // The dashboard automatically updates when their trucks are added or modified.
+    val trucks by RepositoryProvider.trucks.observeTrucksByOwner(userId)
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
     // I observe bookings from Room to calculate the owner's booking statistics.
@@ -424,7 +425,8 @@ private fun TruckOwnerDashboardPreview() {
             onNavigateToMyTrucks = {},
             onNavigateToBookingRequests = {},
             onLogout = {},
-            userName = ""
+            userName = "",
+            userId = ""
         )
     }
 }

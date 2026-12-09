@@ -249,12 +249,10 @@ fun TruckFlowApp(
         // This route displays the client dashboard.
         composable(NavRoutes.CLIENT_TRUCKS) {
             ClientTruckListScreen(
-
                 // Navigate to the booking form when the user selects Book a Truck.
                 onNavigateToCreateBooking = {
                     navController.navigate(NavRoutes.CREATE_BOOKING)
                 },
-
                 // I used the booking ID to open the tracking screen
                 // for the booking selected by the user.
                 onNavigateToTrackShipment = { bookingId ->
@@ -262,26 +260,33 @@ fun TruckFlowApp(
                         NavRoutes.trackShipmentRoute(bookingId)
                     )
                 },
-
                 // Navigate to My Bookings to view all bookings.
                 onNavigateToMyBookings = {
                     navController.navigate(NavRoutes.MY_BOOKINGS)
                 },
                 // Clears the session and returns the client to the login screen.
                 onLogout = performLogout,
-                // Passes the logged-in user's name to the dashboard.
-                userName = currentSession?.userName ?: "User"
+                // I capitalise the first letter of each word in the user's name.
+                userName = currentSession?.userName
+                    ?.trim()
+                    ?.split(" ")
+                    ?.joinToString(" ") { word ->
+                        word.replaceFirstChar { it.uppercase() }
+                    } ?: "User",
+                // Passes the client's ID to retrieve their own bookings.
+                userId = currentSession?.userId ?: ""
             )
         }
 
         // This route displays the form for creating a booking.
         composable(NavRoutes.CREATE_BOOKING) {
             CreateBookingScreen(
-
                 // Return to the previous screen when the back button is pressed.
                 onNavigateBack = {
                     navController.popBackStack()
-                }
+                },
+                // Passes the client's ID so new bookings are associated with their account.
+                userId = currentSession?.userId ?:""
             )
         }
 
@@ -324,7 +329,9 @@ fun TruckFlowApp(
                     navController.navigate(
                         NavRoutes.trackShipmentRoute(bookingId)
                     )
-                }
+                },
+                // Passes the client's ID to display their booking history.
+                userId = currentSession?.userId ?: ""
             )
         }
 
@@ -377,7 +384,9 @@ fun TruckFlowApp(
                     ?.trim()
                     ?.split(" ")
                     ?.joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() }
-                    } ?: "User"
+                    } ?: "User",
+                // Passes the owner's ID to retrieve their own trucks.
+                userId = currentSession?.userId ?: ""
             )
         }
 
@@ -385,7 +394,9 @@ fun TruckFlowApp(
         // I use popBackStack() to return to the Truck Owner dashboard.
         composable(NavRoutes.ADD_TRUCK) {
             AddTruckScreen(
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStack() },
+                // Passes the owner's ID so new trucks are associated with their account.
+                userId = currentSession?.userId ?: ""
             )
         }
 
@@ -393,7 +404,9 @@ fun TruckFlowApp(
         // I use popBackStack() to return to the Truck Owner dashboard.
         composable(NavRoutes.MY_TRUCKS) {
             MyTrucksScreen(
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStack() },
+                // Passes the owner's ID to display only their truck listings.
+                userId = currentSession?.userId ?: ""
             )
         }
 

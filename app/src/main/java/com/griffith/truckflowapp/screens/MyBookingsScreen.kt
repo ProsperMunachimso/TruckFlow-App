@@ -48,6 +48,7 @@ import com.griffith.truckflowapp.screens.components.RefreshHeader
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.griffith.truckflowapp.data.RepositoryProvider
+import com.griffith.truckflowapp.data.RepositoryProvider.bookings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -74,11 +75,12 @@ private val upcomingStatuses = setOf(
 fun MyBookingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToTrackShipment: (String) -> Unit,
+    userId: String,
     modifier: Modifier = Modifier
 ) {
 
-    // I observe bookings from Room so the screen updates when bookings change.
-    val bookings by RepositoryProvider.bookings.observeBookings()
+    // I retrieve only the bookings belonging to the logged-in client.
+    val bookings by RepositoryProvider.bookings.observeBookingsByClient(userId)
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
     val scope = rememberCoroutineScope()
