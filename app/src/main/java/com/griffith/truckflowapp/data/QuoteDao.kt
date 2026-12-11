@@ -26,14 +26,15 @@ interface QuoteDao {
     suspend fun findById(id: String): Quote?
 
     // I use this to check whether the owner already has a pending quote for the booking before submitting or revising it.
-    @Query("""
-        SELECT * FROM quotes
-        WHERE bookingId = :bookingId
-          AND ownerId = :ownerId
-          AND status = 'PENDING'
-        LIMIT 1
-    """)
+    @Query("""SELECT * FROM quotes WHERE bookingId = :bookingId AND ownerId = :ownerId AND status = 'PENDING' LIMIT 1 """)
     suspend fun findPendingByBookingAndOwner(
+        bookingId: String,
+        ownerId: String
+    ): Quote?
+
+    // Retrieves an owner's existing quote for a booking regardless of its status.
+    @Query("SELECT * FROM quotes WHERE bookingId = :bookingId AND ownerId = :ownerId LIMIT 1")
+    suspend fun findByBookingAndOwner(
         bookingId: String,
         ownerId: String
     ): Quote?

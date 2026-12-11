@@ -54,8 +54,15 @@ class RoomQuoteRepository(
         )
 
         if (existing != null) {
-
-            // Updates the existing quote without creating a duplicate.
+            // Prevents changes to accepted or closed quotes.
+            if (existing.status == QuoteStatus.ACCEPTED ||
+                existing.status == QuoteStatus.CLOSED
+            ) {
+                throw IllegalStateException(
+                    "Cannot resubmit a ${existing.status.name.lowercase()} quote"
+                )
+            }
+            // I update the existing quote instead of creating a duplicate.
             quoteDao.update(
                 existing.copy(
                     truckId = quote.truckId,
@@ -63,12 +70,14 @@ class RoomQuoteRepository(
                     labourCents = quote.labourCents,
                     additionalCents = quote.additionalCents,
                     totalCents = quote.totalCents,
-                    notes = quote.notes
+                    notes = quote.notes,
+
+                    // Returns rejected or withdrawn quotes to pending so the client can review them again.
+                    status = QuoteStatus.PENDING
                 )
             )
         } else {
-
-            // Saves a new quote when no pending quote exists.
+            // Creates a new quote if the owner has not quoted before.
             quoteDao.insert(quote)
         }
     }
