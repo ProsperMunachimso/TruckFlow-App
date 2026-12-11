@@ -21,4 +21,12 @@ object IdGenerator {
     // Generates an ID for each new quote.
     fun newQuoteId(): String =
         "QT-" + UUID.randomUUID().toString().take(8).uppercase()
+
+    // Generates an invoice ID using the first eight characters of a UUID.
+    fun newInvoiceId(): String =
+        "INV-" + UUID.randomUUID().toString().take(8).uppercase()
+
+    // Generates a payment ID for each payment recorded against an invoice.
+    fun newPaymentId(): String =
+        "PAY-" + UUID.randomUUID().toString().take(8).uppercase()
 }
