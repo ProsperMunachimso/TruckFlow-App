@@ -16,6 +16,12 @@ object NavRoutes {
     const val LABOURER_DASHBOARD = "labourer_dashboard"
     const val LOGIN = "login"
     const val REGISTER = "register"
+    // Route used to open the quote submission screen for a specific booking.
+    const val SUBMIT_QUOTE_PATTERN = "submit_quote/{bookingId}"
+    const val SUBMIT_QUOTE_ARG = "bookingId"
     // This the helper function builds a concrete route for navigate().
     fun trackShipmentRoute(bookingId: String) = "track_shipment/$bookingId"
+
+    // I pass the selected booking ID through the navigation route.
+    fun submitQuoteRoute(bookingId: String) = "submit_quote/$bookingId"
 }

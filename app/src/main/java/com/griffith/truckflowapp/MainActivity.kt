@@ -44,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.griffith.truckflowapp.data.Session
+import com.griffith.truckflowapp.screens.SubmitQuoteScreen
 import kotlinx.coroutines.launch
 
 // This class is for starting the application and setting up the main layout.
@@ -424,9 +425,41 @@ fun TruckFlowApp(
                         putExtra(BookingDetailsActivity.EXTRA_BOOKING_ID, bookingId) // Attach the selected booking ID as an Intent extra.
                     }
                     context.startActivity(intent) // Start the booking details activity
+                },
+                onSubmitQuote = { bookingId ->
+                    // Opens the quote submission screen for the selected booking.
+                    navController.navigate(
+                        NavRoutes.submitQuoteRoute(bookingId)
+                    )
                 }
             )
         }
+
+        // Handles navigation to the quote submission screen.
+        composable(
+            route = NavRoutes.SUBMIT_QUOTE_PATTERN,
+            arguments = listOf(
+                navArgument(NavRoutes.SUBMIT_QUOTE_ARG) {
+                    type = NavType.StringType
+                }
+            )
+        ) { backStackEntry ->
+
+            // Retrieves the booking ID passed through the navigation route.
+            val bookingId = backStackEntry.arguments
+                ?.getString(NavRoutes.SUBMIT_QUOTE_ARG)
+                ?: ""
+
+            SubmitQuoteScreen(
+                bookingId = bookingId,
+
+                // Uses the authenticated owner's ID when submitting the quote.
+                ownerId = currentSession?.userId ?: "",
+
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
         // This route opens the Labourer Dashboard screen.
         // I use popBackStack() to return to the Truck Owner dashboard.
         composable(NavRoutes.LABOURER_DASHBOARD) {

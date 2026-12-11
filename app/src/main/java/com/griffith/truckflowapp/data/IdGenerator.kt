@@ -17,4 +17,8 @@ object IdGenerator {
     // Generates a new User ID with the USR prefix.
     fun newUserId(): String =
         "USR-" + UUID.randomUUID().toString().take(8).uppercase()
+
+    // Generates an ID for each new quote.
+    fun newQuoteId(): String =
+        "QT-" + UUID.randomUUID().toString().take(8).uppercase()
 }

@@ -25,18 +25,21 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.griffith.truckflowapp.data.RepositoryProvider
+import com.griffith.truckflowapp.model.BookingStatus
 import com.griffith.truckflowapp.model.RecentBooking
 import com.griffith.truckflowapp.screens.components.BookingStatusChip
 
@@ -47,11 +50,16 @@ import com.griffith.truckflowapp.screens.components.BookingStatusChip
 fun BookingRequestsScreen(
     onNavigateBack: () -> Unit,
     onBookingClick: (String) -> Unit,
+    onSubmitQuote: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // I observe bookings from Room so new booking requests appear automatically.
-    val bookings by RepositoryProvider.bookings.observeBookings()
+    val allBookings by RepositoryProvider.bookings.observeBookings()
         .collectAsStateWithLifecycle(initialValue = emptyList())
+
+    // I only display pending bookings because these are still open for quotes.
+    val bookings = remember(allBookings) {
+        allBookings.filter { it.status == BookingStatus.PENDING }
+    }
 
     // Scaffold provides the main screen structure, including the top app bar
     // and the content area displayed underneath it.
@@ -153,11 +161,14 @@ fun BookingRequestsScreen(
                 items(bookings, key = { it.id }) { booking ->
                     BookingRequestCard(
                         booking = booking,
-
                         // Pass the selected booking ID to the navigation callback.
                         // The calling screen uses it to open the booking details.
-                        onClick = { onBookingClick(booking.id) }
+                        onClick = { onBookingClick(booking.id) },
+
+                        // Passes the selected booking ID to the quote submission screen.
+                        onSubmitQuote = { onSubmitQuote(booking.id) }
                     )
+
                 }
             }
         }
@@ -169,7 +180,8 @@ fun BookingRequestsScreen(
 @Composable
 private fun BookingRequestCard(
     booking: RecentBooking,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onSubmitQuote: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -243,8 +255,16 @@ private fun BookingRequestCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
+            // Allows the owner to submit a quote for this booking.
+            OutlinedButton(
+                onClick = onSubmitQuote,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Submit Quote")
+            }
+            Spacer(modifier = Modifier.height(6.dp))
             // Place the View details prompt at the bottom-right of the card.
             Row(
                 modifier = Modifier.fillMaxWidth(),

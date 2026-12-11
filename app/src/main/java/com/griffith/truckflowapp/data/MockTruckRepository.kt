@@ -6,10 +6,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 
 // This object stores the owner's trucks temporarily in memory.
 // I made it a singleton so different screens can access the same truck list.
-object MockTruckRepository : TruckRepository {
+object MockTruckRepository {
 
     // I used MutableStateFlow to hold the trucks and notify the UI
     // whenever a truck is added or its availability changes.
@@ -32,10 +33,16 @@ object MockTruckRepository : TruckRepository {
     private var refreshCounter = 0
 
     // This exposes the truck list as a read-only Flow.
-    override fun observeTrucks(): Flow<List<Truck>> = _trucks.asStateFlow()
+    fun observeTrucks(): Flow<List<Truck>> = _trucks.asStateFlow()
+
+    // Retrieves only the mock trucks belonging to the specified owner.
+     fun observeTrucksByOwner(ownerId: String): Flow<List<Truck>> =
+        observeTrucks().map { trucks ->
+            trucks.filter { it.ownerId == ownerId }
+        }
 
     // This function simulates fetching updated trucks from the backend.
-    override suspend fun refresh() {
+     suspend fun refresh() {
         // I use a delay to simulate a network request.
         delay(800)
 
@@ -48,12 +55,12 @@ object MockTruckRepository : TruckRepository {
     }
 
     // I add the new truck to the existing list using update.
-    override suspend fun addTruck(truck: Truck) {
+     suspend fun addTruck(truck: Truck) {
         _trucks.update { current -> current + truck }
     }
 
     // This finds the truck by its ID and changes its availability.
-    override suspend fun updateTruckAvailability(truckId: String, isAvailable: Boolean) {
+     suspend fun updateTruckAvailability(truckId: String, isAvailable: Boolean) {
         _trucks.update { current ->
 
             // I use map to update the matching truck while keeping the others unchanged.

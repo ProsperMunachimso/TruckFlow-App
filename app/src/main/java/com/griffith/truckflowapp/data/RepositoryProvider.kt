@@ -10,6 +10,7 @@ object RepositoryProvider {
     private var _bookings: BookingRepository? = null
     private var _trucks: TruckRepository? = null
     private var _users: UserDao? = null
+    private var _quotes: QuoteRepository? = null
 
     // Provides access to the booking repository.
     val bookings: BookingRepository
@@ -22,6 +23,10 @@ object RepositoryProvider {
     // Provides access to user database operations for authentication.
     val users: UserDao
         get() = _users ?: error("RepositoryProvider.initialize() not called")
+
+    // Provides access to the quote repository after initialisation.
+    val quotes: QuoteRepository
+        get() = _quotes ?: error("RepositoryProvider.initialize() not called")
 
     // Initialises both repositories using the local Room database.
     fun initialize(context: Context) {
@@ -36,5 +41,6 @@ object RepositoryProvider {
         _trucks = RoomTruckRepository(db.truckDao())
         // Retrieves the UserDao for registration, login and session validation.
         _users = db.userDao()
+        _quotes = RoomQuoteRepository(db.quoteDao(), db.truckDao())
     }
 }
