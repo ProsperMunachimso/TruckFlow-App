@@ -44,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.griffith.truckflowapp.data.Session
+import com.griffith.truckflowapp.screens.MyQuotesScreen
 import com.griffith.truckflowapp.screens.SubmitQuoteScreen
 import com.griffith.truckflowapp.screens.ViewQuotesScreen
 import kotlinx.coroutines.launch
@@ -410,6 +411,10 @@ fun TruckFlowApp(
 //                        android.widget.Toast.LENGTH_SHORT
 //                    ).show()
                 },
+                // Opens the owner's active quotes and quote history.
+                onNavigateToMyQuotes = {
+                    navController.navigate(NavRoutes.MY_QUOTES)
+                },
                 // Clears the session and returns the client to the login screen.
                 onLogout = performLogout,
                 // Passes the logged-in user's name to the dashboard.
@@ -491,6 +496,28 @@ fun TruckFlowApp(
                 ownerId = currentSession?.userId ?: "",
 
                 onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        // This route allows truck owners to view and manage their submitted quotes.
+        composable(NavRoutes.MY_QUOTES) {
+            MyQuotesScreen(
+
+                // Passes the authenticated owner's ID to retrieve their own quotes.
+                ownerId = currentSession?.userId ?: "",
+
+                // Returns the owner to their dashboard.
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+
+                // I reuse the quote submission screen when an owner revises a quote.
+                // The booking ID identifies the booking associated with the quote.
+                onReviseQuote = { bookingId ->
+                    navController.navigate(
+                        NavRoutes.submitQuoteRoute(bookingId)
+                    )
+                }
             )
         }
 

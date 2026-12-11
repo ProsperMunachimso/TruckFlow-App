@@ -22,7 +22,7 @@ object NavRoutes {
     // Route used by the client to view quotes submitted for their booking.
     const val VIEW_QUOTES_PATTERN = "view_quotes/{bookingId}"
     const val VIEW_QUOTES_ARG = "bookingId"
-
+    const val MY_QUOTES = "my_quotes"
     // This the helper function builds a concrete route for navigate().
     fun trackShipmentRoute(bookingId: String) = "track_shipment/$bookingId"
 

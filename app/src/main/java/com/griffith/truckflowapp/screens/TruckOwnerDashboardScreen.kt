@@ -70,6 +70,7 @@ fun TruckOwnerDashboardScreen(
     onNavigateToAddTruck: () -> Unit,
     onNavigateToMyTrucks: () -> Unit,
     onNavigateToBookingRequests: () -> Unit,
+    onNavigateToMyQuotes: () -> Unit,
     onLogout: () -> Unit,
     userName: String,
     userId: String,
@@ -285,6 +286,19 @@ fun TruckOwnerDashboardScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Booking Requests")
                     }
+
+                    // Opens the screen where owners can view, revise and withdraw their quotes.
+                    OutlinedButton(
+                        onClick = onNavigateToMyQuotes,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            Icons.Filled.Assignment,
+                            contentDescription = null
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("My Quotes")
+                    }
                 }
             }
 
@@ -424,6 +438,7 @@ private fun TruckOwnerDashboardPreview() {
             onNavigateToAddTruck = {},
             onNavigateToMyTrucks = {},
             onNavigateToBookingRequests = {},
+            onNavigateToMyQuotes = {},
             onLogout = {},
             userName = "",
             userId = ""
