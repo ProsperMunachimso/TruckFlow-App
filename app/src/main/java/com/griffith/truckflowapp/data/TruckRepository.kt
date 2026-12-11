@@ -20,6 +20,9 @@ interface TruckRepository {
     // This function updates whether a particular truck is available.
     suspend fun updateTruckAvailability(truckId: String, isAvailable: Boolean)
 
+    // Retrieves a specific truck using its ID.
+    suspend fun findById(truckId: String): Truck?
+
 //    // This generates an ID for each new truck.
 //    fun nextTruckId(): Stringt
     suspend fun refresh()

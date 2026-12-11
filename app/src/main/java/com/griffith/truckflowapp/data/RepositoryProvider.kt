@@ -41,6 +41,12 @@ object RepositoryProvider {
         _trucks = RoomTruckRepository(db.truckDao())
         // Retrieves the UserDao for registration, login and session validation.
         _users = db.userDao()
-        _quotes = RoomQuoteRepository(db.quoteDao(), db.truckDao())
+        // Initialises the quote repository with the DAOs needed to manage quotes, validate trucks and update bookings.
+        _quotes = RoomQuoteRepository(
+            quoteDao = db.quoteDao(),
+            truckDao = db.truckDao(),
+            bookingDao = db.bookingDao(),
+            db = db  // I pass the database instance to support transactions when accepting quotes and confirming bookings.
+        )
     }
 }

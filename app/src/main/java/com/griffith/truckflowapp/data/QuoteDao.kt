@@ -54,4 +54,16 @@ interface QuoteDao {
     // Counts the pending quotes belonging to a specific truck owner.
     @Query("SELECT COUNT(*) FROM quotes WHERE ownerId = :ownerId AND status = 'PENDING'")
     fun countPendingByOwner(ownerId: String): Flow<Int>
+
+    // Closes all other pending quotes when the client accepts a quote.
+    // I preserve rejected and withdrawn quotes to retain their previous status.
+    @Query(""" UPDATE quotes SET status = 'CLOSED' WHERE bookingId = :bookingId AND id != :acceptedQuoteId AND status = 'PENDING' """)
+    suspend fun closeCompetitors(
+        bookingId: String,
+        acceptedQuoteId: String
+    )
+
+    // Retrieves the accepted quote for a booking.
+    @Query("SELECT * FROM quotes WHERE bookingId = :bookingId AND status = 'ACCEPTED' LIMIT 1")
+    suspend fun findAcceptedByBooking(bookingId: String): Quote?
 }

@@ -21,6 +21,11 @@ class RoomTruckRepository(
         dao.insert(truck)
     }
 
+    // I use the DAO to retrieve the truck associated with a quote.
+    // Returns null if the truck no longer exists in the database.
+    override suspend fun findById(truckId: String): Truck? =
+        dao.findById(truckId)
+
     override suspend fun refresh() {
         // Room automatically provides updated data when the database changes.
         // I kept this for future backend integration.
