@@ -1,6 +1,7 @@
 package com.griffith.truckflowapp.data
 
 import android.content.Context
+import android.provider.SyncStateContract.Helpers.update
 
 // This object provides a central place for accessing the booking and truck repositories throughout the application.
 // I use it to avoid creating separate repository instances in each screen.
@@ -11,6 +12,8 @@ object RepositoryProvider {
     private var _trucks: TruckRepository? = null
     private var _users: UserDao? = null
     private var _quotes: QuoteRepository? = null
+    private var _invoices: InvoiceRepository? = null
+    private var _payments: PaymentRepository? = null
 
     // Provides access to the booking repository.
     val bookings: BookingRepository
@@ -27,6 +30,14 @@ object RepositoryProvider {
     // Provides access to the quote repository after initialisation.
     val quotes: QuoteRepository
         get() = _quotes ?: error("RepositoryProvider.initialize() not called")
+
+    // Provides access to the invoice repository for generating and retrieving invoices.
+    val invoices: InvoiceRepository
+        get() = _invoices ?: error("RepositoryProvider.initialize() not called")
+
+    // Provides access to the payment repository for recording payments and retrieving payment history.
+    val payments: PaymentRepository
+        get() = _payments ?: error("RepositoryProvider.initialize() not called")
 
     // Initialises both repositories using the local Room database.
     fun initialize(context: Context) {
@@ -47,6 +58,23 @@ object RepositoryProvider {
             truckDao = db.truckDao(),
             bookingDao = db.bookingDao(),
             db = db  // I pass the database instance to support transactions when accepting quotes and confirming bookings.
+        )
+
+        // Initialises the invoice repository with the DAOs needed to retrieve bookings, accepted quotes and generate invoices.
+        _invoices = RoomInvoiceRepository(
+            invoiceDao = db.invoiceDao(),
+            bookingDao = db.bookingDao(),
+            quoteDao = db.quoteDao(),
+            // Supports transactions when validating and generating invoices.
+            db = db
+        )
+
+        // Initialises the payment repository with the DAOs needed to record payments and update invoice balances.
+        _payments = RoomPaymentRepository(
+            paymentDao = db.paymentDao(),
+            invoiceDao = db.invoiceDao(),
+            // I pass the database instance to ensure payments and invoice balances are updated within the same transaction.
+            db = db
         )
     }
 }
