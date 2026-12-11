@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.griffith.truckflowapp.data.Session
 import com.griffith.truckflowapp.screens.SubmitQuoteScreen
+import com.griffith.truckflowapp.screens.ViewQuotesScreen
 import kotlinx.coroutines.launch
 
 // This class is for starting the application and setting up the main layout.
@@ -331,8 +332,41 @@ fun TruckFlowApp(
                         NavRoutes.trackShipmentRoute(bookingId)
                     )
                 },
+                // Opens the quotes submitted by truck owners for the selected booking.
+                onNavigateToViewQuotes = { bookingId ->
+                    navController.navigate(
+                        NavRoutes.viewQuotesRoute(bookingId)
+                    )
+                },
                 // Passes the client's ID to display their booking history.
                 userId = currentSession?.userId ?: ""
+            )
+        }
+
+        // This route allows clients to view and respond to quotes for a booking.
+        composable(
+            route = NavRoutes.VIEW_QUOTES_PATTERN,
+            arguments = listOf(
+                // I use a String argument to pass the selected booking ID.
+                navArgument(NavRoutes.VIEW_QUOTES_ARG) {
+                    type = NavType.StringType
+                }
+            )
+        ) { backStackEntry ->
+
+            // Retrieves the booking ID passed through the navigation route.
+            val bookingId = backStackEntry.arguments
+                ?.getString(NavRoutes.VIEW_QUOTES_ARG) ?: ""
+            ViewQuotesScreen(
+                bookingId = bookingId,
+
+                // Passes the authenticated client's ID to verify booking ownership.
+                clientId = currentSession?.userId ?: "",
+
+                // Returns the client to My Bookings.
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
             )
         }
 

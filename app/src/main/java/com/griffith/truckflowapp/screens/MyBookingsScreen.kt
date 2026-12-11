@@ -54,6 +54,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.material3.Button
 
 // This enum class is for defining the two tabs on the My Bookings screen.
 enum class BookingTab(val title: String) {
@@ -75,6 +76,7 @@ private val upcomingStatuses = setOf(
 fun MyBookingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToTrackShipment: (String) -> Unit,
+    onNavigateToViewQuotes: (String) -> Unit,
     userId: String,
     modifier: Modifier = Modifier
 ) {
@@ -261,6 +263,12 @@ fun MyBookingsScreen(
                                 { onNavigateToTrackShipment(booking.id) }
                             } else {
                                 null
+                            },
+                            // I only allow clients to view and respond to quotes while their booking is still pending.
+                            onViewQuotes = if (booking.status == BookingStatus.PENDING) {
+                                { onNavigateToViewQuotes(booking.id) }
+                            } else {
+                                null
                             }
                         )
                     }
@@ -275,7 +283,8 @@ fun MyBookingsScreen(
 @Composable
 private fun BookingHistoryCard(
     booking: RecentBooking,
-    onTrack: (() -> Unit)?
+    onTrack: (() -> Unit)?,
+    onViewQuotes: (() -> Unit)?
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -341,10 +350,23 @@ private fun BookingHistoryCard(
                 )
             }
 
+            // Displays the View Quotes button for pending bookings.
+            // I use this to allow clients to review offers from truck owners.
+            if (onViewQuotes != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = onViewQuotes,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.End)
+                ) {
+                    Text("View Quotes")
+                }
+            }
+
             // Only show the Track button when tracking is available.
             if (onTrack != null) {
                 Spacer(modifier = Modifier.height(12.dp))
-
                 OutlinedButton(
                     onClick = onTrack,
                     modifier = Modifier.align(Alignment.End)
