@@ -297,10 +297,8 @@ fun ClientTruckListScreen(
             // Separate dashboard sections visually without adding another large heading.
             item { HorizontalDivider() }
 
-            // Quick actions correspond to the main workflows in the React dashboard.
-            // The first three buttons show the intended navigation options,
-            // The two M1 demonstration actions below remain functional so both kinds
-            // of Android Intent can still be demonstrated.
+            // This section displays the main actions available to the client.
+// Clients can create bookings, request labour and view their invoices.
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -316,15 +314,6 @@ fun ClientTruckListScreen(
                         Icon(Icons.Filled.AddCircle, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Book a Truck")
-                    }
-                    // This button is for the client to track shipments.
-                    OutlinedButton(
-                        onClick = { onNavigateToTrackShipment("BK-ABC123") },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Filled.TrackChanges, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Track Shipment")
                     }
                     // This button is for the labour assistance becase client's can request for laboour.
                     OutlinedButton(
@@ -435,7 +424,7 @@ fun ClientTruckListScreen(
 // Reusable recent-booking card, adapted from one row of the React bookings table.
 // The first row shows the booking reference and a coloured status indicator.
 // Route and pickup date are stacked underneath for easier reading on mobile.
-// The Track action is visible but currently has no implemented navigation.
+// The Track button opens the tracking screen using the selected booking's ID.
 @Composable
 private fun RecentBookingCard(booking: RecentBooking, onTrack: (String) -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {

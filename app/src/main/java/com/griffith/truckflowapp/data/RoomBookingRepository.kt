@@ -21,6 +21,9 @@ class RoomBookingRepository(
     // Retrieves bookings assigned to the logged-in truck owner.
     override fun observeAssignmentsForOwner(ownerId: String): Flow<List<RecentBooking>> = dao.observeAssignmentsForOwner(ownerId)
 
+    // Retrieves live booking updates from the Room database for shipment tracking.
+    override fun observeBookingById(bookingId: String): Flow<RecentBooking?> = dao.observeById(bookingId)
+
     override suspend fun refresh() {
         // Room automatically provides updated data when the database changes.
         // I kept this for future backend integration.

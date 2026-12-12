@@ -304,7 +304,6 @@ fun TruckFlowApp(
         composable(
             route = NavRoutes.TRACK_SHIPMENT_PATTERN,
             arguments = listOf(
-
                 // I used a String argument to pass the booking ID between screens.
                 navArgument(NavRoutes.TRACK_SHIPMENT_ARG) {
                     type = NavType.StringType
@@ -314,12 +313,17 @@ fun TruckFlowApp(
 
             // Get the booking ID from the route.
             // If it is missing, an empty string is used instead.
-            val bookingId = backStackEntry.arguments
-                ?.getString(NavRoutes.TRACK_SHIPMENT_ARG)
-                ?: ""
+            val bookingId = backStackEntry.arguments?.getString(NavRoutes.TRACK_SHIPMENT_ARG) ?: ""
             TrackShipmentScreen(
                 bookingId = bookingId,
 
+                // I only pass the user ID if the authenticated user is a client.
+                // The ViewModel uses this ID to validate booking ownership.
+                clientId = if (currentSession?.role == UserRole.CLIENT) {
+                    currentSession?.userId ?: ""
+                } else {
+                    ""
+                },
                 // Return to the previous screen.
                 onNavigateBack = {
                     navController.popBackStack()

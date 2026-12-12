@@ -19,6 +19,9 @@ interface BookingRepository {
     fun observeBookingsByClient(clientId: String): Flow<List<RecentBooking>>
     // Retrieves bookings assigned to a specific truck owner.
     fun observeAssignmentsForOwner(ownerId: String): Flow<List<RecentBooking>>
+
+    // Observes an individual booking to retrieve its current shipment status.
+    fun observeBookingById(bookingId: String): Flow<RecentBooking?>
     suspend fun refresh()
 
     // Adds a new booking using the details entered by the client.

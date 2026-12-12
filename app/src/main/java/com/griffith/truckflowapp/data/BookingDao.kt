@@ -28,6 +28,11 @@ interface BookingDao {
     @Query("SELECT * FROM bookings WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): RecentBooking?
 
+    // Observes a specific booking using its ID.
+    // I use Flow so the tracking screen automatically receives shipment status updates.
+    @Query("SELECT * FROM bookings WHERE id = :bookingId LIMIT 1")
+    fun observeById(bookingId: String): Flow<RecentBooking?>
+
     // Inserts a booking or replaces an existing booking with the same ID.
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(booking: RecentBooking)

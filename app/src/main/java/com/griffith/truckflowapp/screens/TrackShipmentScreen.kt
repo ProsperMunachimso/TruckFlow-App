@@ -1,16 +1,17 @@
-
 package com.griffith.truckflowapp.screens
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -21,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LocalShipping
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -36,30 +36,39 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.griffith.truckflowapp.model.BookingStatus
 import com.griffith.truckflowapp.model.ShipmentTracking
+import com.griffith.truckflowapp.viewmodel.TrackingUiState
 import com.griffith.truckflowapp.viewmodel.TrackingViewModel
 
 // This screen is for displaying the tracking details of a shipment.
-// I used the TrackingViewModel to receive location and status updates
-// and show the truck's progress along its route.
+// I used the TrackingViewModel to receive location and status updates and show the truck's progress along its route.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrackShipmentScreen(
     bookingId: String,
+    clientId: String,
     onNavigateBack: () -> Unit,
     viewModel: TrackingViewModel = viewModel()
 ) {
-    // I used collectAsStateWithLifecycle so the screen automatically
-    // updates when the repository sends new tracking information.
-    val tracking by viewModel.track(bookingId)
-        .collectAsStateWithLifecycle()
+    // Retrieves the tracking flow for the selected booking.
+    val trackingFlow = remember(bookingId, viewModel) {
+        viewModel.track(bookingId, clientId)
+    }
+
+    // Observes the current state of the shipment tracking screen.
+    val uiState by trackingFlow.collectAsStateWithLifecycle()
+
+    // Observes shipment status changes and simulated progress.
+    val tracking by trackingFlow.collectAsStateWithLifecycle()
 
     // Scaffold provides the layout for the top bar and screen content.
     Scaffold(
@@ -93,26 +102,60 @@ fun TrackShipmentScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            if (tracking == null) {
-
-                // Show a loading indicator while waiting for the first update.
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
+            // Displays the appropriate content based on the tracking state.
+            when (val state = uiState) {
+                // Displays a loading indicator while retrieving the booking from Room.
+                TrackingUiState.Loading -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
                 }
-            } else {
 
-                // Once tracking data is available, display the shipment details.
-                // I made the content scrollable for smaller phone screens.
-                TrackingContent(
-                    tracking = tracking!!,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp)
-                )
+                // Displays the shipment details when the booking is retrieved successfully.
+                is TrackingUiState.Success -> {
+                    TrackingContent(
+                        tracking = state.tracking,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(16.dp)
+                    )
+                }
+
+                // Displays an error if the booking does not exist, belongs to another client or cannot be retrieved.
+                is TrackingUiState.Error -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.LocalShipping,
+                            contentDescription = null,
+                            modifier = Modifier.size(64.dp),
+                            tint = MaterialTheme.colorScheme.error
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = "Tracking unavailable",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = state.message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                }
             }
         }
     }
@@ -171,9 +214,16 @@ private fun TrackingContent(
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(
-                    text = "Live location",
+                    text = "Shipment Progress",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
+                )
+
+                // Explains that the movement is simulated rather than real GPS tracking.
+                Text(
+                    text = "Simulated movement based on shipment status",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
@@ -184,18 +234,23 @@ private fun TrackingContent(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // I placed the pickup and delivery names at opposite ends.
+                // I also give both locations an equal share of the available width to prevent longer addresses from squeezing the other location.
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top
                 ) {
                     Text(
                         tracking.pickupLocation,
-                        style = MaterialTheme.typography.labelMedium
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.weight(1f)
                     )
 
                     Text(
                         tracking.deliveryLocation,
-                        style = MaterialTheme.typography.labelMedium
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.weight(1f),
+                        textAlign = TextAlign.End
                     )
                 }
 
@@ -203,67 +258,72 @@ private fun TrackingContent(
 
                 // Convert the progress value from 0–1 into a percentage.
                 Text(
-                    text = "${(tracking.progress * 100).toInt()}% of the route complete",
+                    text = "${(tracking.progress * 100).toInt()}% simulated progress",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
 
-        // This card displays the truck's simulated GPS coordinates.
+        // This card explains the current shipment status to the client.
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
+
                 Text(
-                    text = "Truck coordinates",
+                    text = "Shipment update",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // I used let to display the coordinates only when available.
-                tracking.truckLocation?.let { loc ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Filled.LocationOn,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-
-                        Spacer(modifier = Modifier.size(8.dp))
-
-                        // Display latitude and longitude to four decimal places.
-                        Text(
-                            text = "Lat ${"%.4f".format(loc.latitude)}, " +
-                                    "Lng ${"%.4f".format(loc.longitude)}",
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                    }
+                // Displays a message based on the actual booking status.
+                val statusMessage = when (tracking.status) {
+                    BookingStatus.PENDING -> "Your booking is awaiting quote acceptance."
+                    BookingStatus.CONFIRMED -> "Your truck has been assigned and is awaiting departure."
+                    BookingStatus.IN_TRANSIT ->
+                        if (tracking.progress >= 0.95f) {
+                            "Awaiting delivery confirmation from the truck owner."
+                        } else {
+                            "Your shipment is on its way to the destination."
+                        }
+                    BookingStatus.DELIVERED -> "Your shipment has been delivered successfully."
+                    BookingStatus.CANCELLED -> "This booking has been cancelled."
                 }
+                Text(
+                    text = statusMessage,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
 }
 
-// This function displays an animated progress bar showing
-// how far the truck has travelled along its route.
+// This function displays the simulated movement of the truck between the pickup and delivery locations.
 @Composable
 private fun RouteProgressBar(progress: Float) {
-
-    // I used animateFloatAsState to make the truck move smoothly
-    // instead of jumping whenever a new location is received.
+    // Animates changes in progress to make the movement smoother.
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
         label = "truck_progress"
     )
 
-    Box(
+    // I use BoxWithConstraints to calculate the available space for the truck to move without leaving the progress bar.
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .height(48.dp)
     ) {
+        val truckSize = 40.dp
 
-        // This is the background of the progress bar.
+        // Calculates the distance the truck can travel.
+        val availableWidth = (maxWidth - truckSize).coerceAtLeast(0.dp)
+
+        // Calculates the truck's horizontal position.
+        val truckOffset = availableWidth * animatedProgress
+
+        // Displays the background of the progress bar.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -274,9 +334,7 @@ private fun RouteProgressBar(progress: Float) {
                     shape = RoundedCornerShape(3.dp)
                 )
         )
-
-        // This section fills as the truck gets closer to its destination.
-        // I used animatedProgress to control how much of the bar is filled.
+        // Fills the progress bar as the truck moves.
         Box(
             modifier = Modifier
                 .fillMaxWidth(animatedProgress)
@@ -287,28 +345,22 @@ private fun RouteProgressBar(progress: Float) {
                     shape = RoundedCornerShape(3.dp)
                 )
         )
-
-        // I used a truck icon to represent the current position.
-        // It moves towards the end of the bar as progress increases.
-        Box(
+        // Moves the truck using its calculated horizontal position.
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primary,
             modifier = Modifier
-                .fillMaxWidth(animatedProgress)
-                .align(Alignment.CenterStart),
-            contentAlignment = Alignment.CenterEnd
+                .align(Alignment.CenterStart)
+                .offset(x = truckOffset)
+                .size(truckSize)
         ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(40.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Filled.LocalShipping,
-                        contentDescription = "Truck position",
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Filled.LocalShipping,
+                    contentDescription = "Simulated truck position",
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(22.dp)
+                )
             }
         }
     }
