@@ -9,7 +9,8 @@ data class DashboardMetrics(
     val activeShipments: Int,
     val completedDeliveries: Int,
     val labourRequestsPending: Int,
-    val totalSpend: Double
+    val totalSpend: Double,
+    val outstandingBalance: Double = 0.0
 )
 
 // This data class is for storing the details of a booking.

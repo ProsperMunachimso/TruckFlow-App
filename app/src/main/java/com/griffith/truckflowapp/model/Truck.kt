@@ -24,5 +24,6 @@ data class OwnerMetrics(
     val myTrucks: Int,
     val bookingRequests: Int,
     val activeBookings: Int,
-    val monthlyRevenue: Double
+    val monthlyRevenue: Double,
+    val outstandingBalance: Double = 0.0
 )

@@ -60,7 +60,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Receipt
+import java.util.Calendar
 
 // This function displays the Truck Owner dashboard.
 // It shows the owner's statistics, quick actions and truck listings.
@@ -87,11 +89,31 @@ fun TruckOwnerDashboardScreen(
     val bookings by RepositoryProvider.bookings.observeBookings()
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
-    // I calculate the dashboard metrics using the trucks and bookings stored in Room.
-    // The metrics are recalculated whenever either list changes.
-    val metrics = remember(trucks, bookings) {
-        OwnerMetrics(
+    // I calculate the start of the current month to retrieve monthly revenue.
+    val monthStart = remember {
+        Calendar.getInstance().apply {
+            set(Calendar.DAY_OF_MONTH, 1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
 
+    // Retrieves the total payments received by the owner since the start of the month.
+    val monthlyRevenueCents by RepositoryProvider.payments
+        .observeRevenueForOwnerSince(userId, monthStart)
+        .collectAsStateWithLifecycle(initialValue = 0L)
+
+    // Retrieves the total amount clients still owe the truck owner.
+    val outstandingCents by RepositoryProvider.invoices
+        .observeOutstandingForOwner(userId)
+        .collectAsStateWithLifecycle(initialValue = 0L)
+
+    // I calculate the owner's dashboard metrics using fleet, booking and financial data.
+    // The metrics are recalculated whenever any of these values change.
+    val metrics = remember(trucks, bookings, monthlyRevenueCents, outstandingCents) {
+        OwnerMetrics(
             // Counts all trucks stored in the database.
             myTrucks = trucks.size,
 
@@ -105,9 +127,10 @@ fun TruckOwnerDashboardScreen(
                 it.status == BookingStatus.CONFIRMED ||
                         it.status == BookingStatus.IN_TRANSIT
             },
-
-            // This remains a placeholder until booking prices are implemented.
-            monthlyRevenue = 8500.0
+            // Converts the monthly payments received from cents to euros.
+            monthlyRevenue = monthlyRevenueCents / 100.0,
+            // Converts the outstanding invoice balance from cents to euros.
+            outstandingBalance = outstandingCents / 100.0
         )
     }
 
@@ -209,7 +232,7 @@ fun TruckOwnerDashboardScreen(
                             value = metrics.bookingRequests.toString(),
                             label = "Requests",
                             iconTint = MaterialTheme.colorScheme.secondary,
-                            caption = "Awaiting reply",
+                            caption = "Open for quotes",
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -227,13 +250,31 @@ fun TruckOwnerDashboardScreen(
                         )
                         MetricCard(
                             icon = Icons.Filled.AttachMoney,
-                            value = "€${metrics.monthlyRevenue.toInt()}",
+                            value = "€%.2f".format(Locale.US, metrics.monthlyRevenue),
                             label = "Revenue",
                             iconTint = MaterialTheme.colorScheme.tertiary,
                             caption = "This month",
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    // Displays the total amount clients still owe the truck owner.
+                    MetricCard(
+                        icon = Icons.Filled.AccountBalanceWallet,
+                        value = "€%.2f".format(Locale.US, metrics.outstandingBalance),
+                        label = "Outstanding Balance",
+                        // Changes the icon colour depending on whether payments are outstanding.
+                        iconTint = if (metrics.outstandingBalance > 0) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            SuccessGreen
+                        },
+                        caption = if (metrics.outstandingBalance > 0) {
+                            "Awaiting client payments"
+                        } else {
+                            "No outstanding payments"
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
 
@@ -302,7 +343,7 @@ fun TruckOwnerDashboardScreen(
                         Text("My Quotes")
                     }
 
-                    // Opens the invoice screen where owners can generate invoices, record payments and view outstanding balances.
+                    // Opens the invoice screen where owners can generate invoices, view payment history and monitor outstanding balances.
                     OutlinedButton(
                         onClick = onNavigateToInvoices,
                         modifier = Modifier.fillMaxWidth()

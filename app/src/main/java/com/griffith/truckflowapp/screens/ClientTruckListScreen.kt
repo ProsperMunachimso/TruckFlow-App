@@ -1,9 +1,5 @@
 package com.griffith.truckflowapp.screens
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
-import android.service.autofill.Validators.and
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,7 +19,6 @@ import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LocalShipping
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.TrackChanges
 import androidx.compose.material3.Button
@@ -41,7 +36,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.griffith.truckflowapp.BookingDetailsActivity
 import com.griffith.truckflowapp.ui.theme.SuccessGreen
 import com.griffith.truckflowapp.ui.theme.TruckFlowAppTheme
 import androidx.compose.foundation.lazy.LazyRow
@@ -67,6 +61,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material3.ExperimentalMaterial3Api
 
@@ -95,9 +90,17 @@ fun ClientTruckListScreen(
     val bookings by RepositoryProvider.bookings.observeBookingsByClient(userId)
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
-    // I calculate the dashboard metrics using the bookings stored in Room.
-    // The metrics are recalculated whenever the booking list changes.
-    val metrics = remember(bookings) {
+    // Retrieves the total amount the client has paid towards their invoices.
+    val totalPaidCents by RepositoryProvider.invoices.observeTotalPaidForClient(userId)
+        .collectAsStateWithLifecycle(initialValue = 0L)
+
+    // Retrieves the client's remaining unpaid invoice balance.
+    val outstandingCents by RepositoryProvider.invoices.observeOutstandingForClient(userId)
+        .collectAsStateWithLifecycle(initialValue = 0L)
+
+    // I calculate the dashboard metrics using bookings and financial data stored in Room.
+    // The metrics are recalculated whenever bookings or invoice balances change.
+    val metrics = remember(bookings, totalPaidCents, outstandingCents) {
         DashboardMetrics(
 
             // Counts bookings that are still active.
@@ -117,9 +120,12 @@ fun ClientTruckListScreen(
                 it.needsLabour && it.status == BookingStatus.PENDING
             },
 
-            // This remains a placeholder until booking prices are implemented.
-            totalSpend = 15400.0
-        )
+            // Converts the total amount paid from cents to euros.
+            totalSpend = totalPaidCents / 100.0,
+
+            // Converts the outstanding invoice balance from cents to euros.
+            outstandingBalance = outstandingCents / 100.0
+            )
     }
 
     // This stores the time when the bookings were last refreshed.
@@ -232,7 +238,7 @@ fun ClientTruckListScreen(
                             value = metrics.activeShipments.toString(),
                             label = "Active Shipments",
                             iconTint = MaterialTheme.colorScheme.primary,
-                            caption = "+3 from last week",
+                            caption = "Current Bookings",
                             modifier = Modifier.weight(1f) // I used Modifier.weight(1f) to give both cards an equal share of available width.
                             // while the spacing prevents the cards from touching.
                         )
@@ -241,7 +247,7 @@ fun ClientTruckListScreen(
                             value = metrics.completedDeliveries.toString(),
                             label = "Completed",
                             iconTint = SuccessGreen,
-                            caption = "+12 this month",
+                            caption = "Delivered bookings",
                             modifier = Modifier.weight(1f) // I used Modifier.weight(1f) to give both cards an equal share of available width.
                             // while the spacing prevents the cards from touching.
                         )
@@ -252,22 +258,41 @@ fun ClientTruckListScreen(
                             value = metrics.labourRequestsPending.toString(),
                             label = "Labour Requests",
                             iconTint = MaterialTheme.colorScheme.secondary,
-                            caption = "4 pending",
+                            caption = "Awaiting labour",
                             modifier = Modifier.weight(1f)// I used Modifier.weight(1f) to give both cards an equal share of available width.
                             // while the spacing prevents the cards from touching.
                         )
                         MetricCard(
                             icon = Icons.Filled.AttachMoney,
-                            value = "€${metrics.totalSpend.toInt()}",
+                            value = "€%.2f".format(Locale.US, metrics.totalSpend),
                             label = "Total Spend",
                             iconTint = MaterialTheme.colorScheme.tertiary,
-                            caption = "This month",
+                            caption = "Total Payments",
                             modifier = Modifier.weight(1f)// I used Modifier.weight(1f) to give both cards an equal share of available width.
                             // while the spacing prevents the cards from touching.
                         )
                     }
+                        // Displays the total amount the client still owes across their invoices.
+                        MetricCard(
+                            icon = Icons.Filled.AccountBalanceWallet,
+                            value = "€%.2f".format(Locale.US, metrics.outstandingBalance),
+                            label = "Outstanding Balance",
+                            // Changes the icon colour depending on whether the client owes money.
+                            iconTint = if (metrics.outstandingBalance > 0) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                SuccessGreen
+                            },
+                            // Displays a caption based on the client's outstanding balance.
+                            caption = if (metrics.outstandingBalance > 0) {
+                                "Awaiting payment"
+                            } else {
+                                "No outstanding payments"
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
-            }
 
             // Separate dashboard sections visually without adding another large heading.
             item { HorizontalDivider() }
@@ -324,45 +349,6 @@ fun ClientTruckListScreen(
                         Icon(Icons.Filled.Receipt, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("My Invoices")
-                    }
-                    // Implicit Intent, ACTION_VIEW asks Android to open a map-capable app.
-                    // For now the geo URI uses a fixed example pickup point in Dublin.
-                    // If no compatible app is installed, show a Toast instead of crashing.
-                    // This is not yet connected to a booking-specific pickup location.
-                    OutlinedButton(
-                        onClick = {
-                            val uri =
-                                Uri.parse("geo:53.3453,-6.2646?q=53.3453,-6.2646(Truck+pickup)")
-                            val intent = Intent(Intent.ACTION_VIEW, uri)
-                            try {
-                                context.startActivity(intent)
-                            } catch (e: ActivityNotFoundException) {
-                                Toast.makeText(context, "No maps app found", Toast.LENGTH_SHORT)
-                                    .show()
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Filled.LocationOn, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Open Pickup in Maps ")
-                    }
-                    // Explicit intent, open the app's Booking Details activity.
-                    // Explicit Intent, names BookingDetailsActivity directly, so Android opens a specific screen within TruckFlow.
-                    OutlinedButton(
-                        onClick = {
-                            context.startActivity(
-                                Intent(
-                                    context,
-                                    BookingDetailsActivity::class.java
-                                )
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Filled.Assignment, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("View Booking Details")
                     }
                 }
             }
