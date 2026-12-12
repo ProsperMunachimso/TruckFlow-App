@@ -28,7 +28,7 @@ object NavRoutes {
     // Route pattern and argument for viewing a specific invoice.
     const val INVOICE_DETAILS_PATTERN = "invoice_details/{invoiceId}"
     const val INVOICE_DETAILS_ARG = "invoiceId"
-
+    const val OWNER_ASSIGNMENTS = "owner_assignments" // Route for displaying bookings assigned to the truck owner.
     // This the helper function builds a concrete route for navigate().
     fun trackShipmentRoute(bookingId: String) = "track_shipment/$bookingId"
 

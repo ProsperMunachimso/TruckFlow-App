@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.AttachMoney
@@ -75,6 +74,7 @@ fun TruckOwnerDashboardScreen(
     onNavigateToBookingRequests: () -> Unit,
     onNavigateToMyQuotes: () -> Unit,
     onNavigateToInvoices: () -> Unit,
+    onNavigateToAssignments: () -> Unit,
     onLogout: () -> Unit,
     userName: String,
     userId: String,
@@ -343,6 +343,19 @@ fun TruckOwnerDashboardScreen(
                         Text("My Quotes")
                     }
 
+                    // Opens the owner's assigned bookings where they can start shipments and mark them as delivered.
+                    OutlinedButton(
+                        onClick = onNavigateToAssignments,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            Icons.Filled.LocalShipping,
+                            contentDescription = null
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("My Assignments")
+                    }
+
                     // Opens the invoice screen where owners can generate invoices, view payment history and monitor outstanding balances.
                     OutlinedButton(
                         onClick = onNavigateToInvoices,
@@ -496,6 +509,7 @@ private fun TruckOwnerDashboardPreview() {
             onNavigateToBookingRequests = {},
             onNavigateToMyQuotes = {},
             onNavigateToInvoices = {},
+            onNavigateToAssignments = {},
             onLogout = {},
             userName = "",
             userId = ""

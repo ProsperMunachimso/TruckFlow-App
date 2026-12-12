@@ -47,6 +47,7 @@ import com.griffith.truckflowapp.data.Session
 import com.griffith.truckflowapp.screens.InvoiceDetailsScreen
 import com.griffith.truckflowapp.screens.InvoiceListScreen
 import com.griffith.truckflowapp.screens.MyQuotesScreen
+import com.griffith.truckflowapp.screens.OwnerAssignmentsScreen
 import com.griffith.truckflowapp.screens.SubmitQuoteScreen
 import com.griffith.truckflowapp.screens.ViewQuotesScreen
 import kotlinx.coroutines.launch
@@ -425,6 +426,10 @@ fun TruckFlowApp(
                 onNavigateToInvoices = {
                     navController.navigate(NavRoutes.INVOICE_LIST)
                 },
+                // Opens the owner's assigned bookings and shipment management screen.
+                onNavigateToAssignments = {
+                    navController.navigate(NavRoutes.OWNER_ASSIGNMENTS)
+                },
                 // Clears the session and returns the client to the login screen.
                 onLogout = performLogout,
                 // Passes the logged-in user's name to the dashboard.
@@ -527,6 +532,18 @@ fun TruckFlowApp(
                     navController.navigate(
                         NavRoutes.submitQuoteRoute(bookingId)
                     )
+                }
+            )
+        }
+        // This route allows truck owners to view their assigned bookings and update the status of their shipments.
+        composable(NavRoutes.OWNER_ASSIGNMENTS) {
+            OwnerAssignmentsScreen(
+                // Passes the authenticated owner's ID to retrieve their assigned bookings.
+                ownerId = currentSession?.userId ?: "",
+
+                // Returns the owner to their dashboard.
+                onNavigateBack = {
+                    navController.popBackStack()
                 }
             )
         }
