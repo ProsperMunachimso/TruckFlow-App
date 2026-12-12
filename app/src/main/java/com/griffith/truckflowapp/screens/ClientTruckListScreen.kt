@@ -3,6 +3,7 @@ package com.griffith.truckflowapp.screens
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.service.autofill.Validators.and
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -66,6 +67,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material3.ExperimentalMaterial3Api
 
 // Main client dashboard adapted from the existing TruckFlow React dashboard.
@@ -79,6 +81,7 @@ fun ClientTruckListScreen(
     onNavigateToCreateBooking: () -> Unit,
     onNavigateToTrackShipment: (String) -> Unit,
     onNavigateToMyBookings: () -> Unit,
+    onNavigateToInvoices: () -> Unit,
     onLogout: () -> Unit,
     userName: String,
     userId: String,
@@ -313,6 +316,15 @@ fun ClientTruckListScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Request Labour")
                     }
+                    // Opens the client's invoices so they can view charges, payment history and outstanding balances.
+                    OutlinedButton(
+                        onClick = { onNavigateToInvoices() },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Filled.Receipt, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("My Invoices")
+                    }
                     // Implicit Intent, ACTION_VIEW asks Android to open a map-capable app.
                     // For now the geo URI uses a fixed example pickup point in Dublin.
                     // If no compatible app is installed, show a Toast instead of crashing.
@@ -490,6 +502,7 @@ private fun ClientTruckListScreenPreview() {
             onNavigateToCreateBooking = {},
             onNavigateToTrackShipment = {},
             onNavigateToMyBookings = {},
+            onNavigateToInvoices = {},
             onLogout = {},
             userName = "",
             userId = ""

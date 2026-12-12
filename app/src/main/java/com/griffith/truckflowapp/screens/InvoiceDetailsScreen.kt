@@ -28,11 +28,12 @@ import java.util.Locale
 import kotlin.math.roundToLong
 
 // This screen displays invoice charges, payment status and payment history.
-// It also allows authorised UI flows to offer manual payment recording.
+// Clients can make simulated payments while truck owners can view payment records.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InvoiceDetailsScreen(
     invoiceId: String,
+    clientId: String,
     canRecordPayment: Boolean,
     onNavigateBack: () -> Unit
 ) {
@@ -59,7 +60,7 @@ fun InvoiceDetailsScreen(
 
     // Opens the payment dialog when an invoice is available.
     if (showPaymentDialog && invoice != null) {
-        RecordPaymentDialog(
+        PayInvoiceDialog(
             invoice = invoice!!,
             onDismiss = { showPaymentDialog = false },
             onSubmit = { amountCents, method, note ->
@@ -75,7 +76,8 @@ fun InvoiceDetailsScreen(
                                 method = method,
                                 paidAt = System.currentTimeMillis(),
                                 note = note.ifBlank { null }
-                            )
+                            ),
+                            clientId = clientId // Passes the authenticated client's ID to erify invoice ownership.
                         )
                         // Closes the dialog after the payment has been saved.
                         showPaymentDialog = false
@@ -218,8 +220,8 @@ fun InvoiceDetailsScreen(
                 }
             }
 
-            // Only shows the payment action when recording is enabled and a balance remains.
-            if (canRecordPayment && inv.status != InvoiceStatus.PAID) {
+            // Only allows the client who owns the invoice to pay the outstanding balance.
+            if (canRecordPayment && inv.clientId == clientId && inv.status != InvoiceStatus.PAID) {
                 item {
                     Button(
                         onClick = { showPaymentDialog = true },
@@ -227,7 +229,7 @@ fun InvoiceDetailsScreen(
                     ) {
                         Icon(Icons.Filled.Add, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Record Payment")
+                        Text("Pay Invoice")
                     }
                 }
             }
@@ -302,10 +304,10 @@ private fun LineRow(label: String, cents: Long) {
     }
 }
 
-// This dialog collects the amount, payment method and optional note.
+// This dialog allows clients to enter their payment amount, select a payment method and provide an optional note.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RecordPaymentDialog(
+private fun PayInvoiceDialog(
     invoice: Invoice,
     onDismiss: () -> Unit,
     onSubmit: (amountCents: Long, method: PaymentMethod, note: String) -> Unit
@@ -322,13 +324,14 @@ private fun RecordPaymentDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Record Payment") },
+        title = { Text("Pay Invoice") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Informs the client that no actual money will be transferred.
                 Text(
-                    "Outstanding: €%.2f".format(Locale.US, remainingCents / 100.0),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium
+                    text = "This is a simulated payment. No money will be transferred.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 // Accepts a decimal payment amount in euros.
@@ -404,7 +407,7 @@ private fun RecordPaymentDialog(
                 }
                 // Passes the validated payment details back to the screen.
                 onSubmit(cents, method, note)
-            }) { Text("Record") }
+            }) { Text("Confirm Payment") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }

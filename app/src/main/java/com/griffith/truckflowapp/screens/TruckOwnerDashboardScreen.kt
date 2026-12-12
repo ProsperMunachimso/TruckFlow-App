@@ -60,6 +60,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.Receipt
 
 // This function displays the Truck Owner dashboard.
 // It shows the owner's statistics, quick actions and truck listings.
@@ -71,6 +72,7 @@ fun TruckOwnerDashboardScreen(
     onNavigateToMyTrucks: () -> Unit,
     onNavigateToBookingRequests: () -> Unit,
     onNavigateToMyQuotes: () -> Unit,
+    onNavigateToInvoices: () -> Unit,
     onLogout: () -> Unit,
     userName: String,
     userId: String,
@@ -299,6 +301,19 @@ fun TruckOwnerDashboardScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("My Quotes")
                     }
+
+                    // Opens the invoice screen where owners can generate invoices, record payments and view outstanding balances.
+                    OutlinedButton(
+                        onClick = onNavigateToInvoices,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            Icons.Filled.Receipt,
+                            contentDescription = null
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Invoices")
+                    }
                 }
             }
 
@@ -439,6 +454,7 @@ private fun TruckOwnerDashboardPreview() {
             onNavigateToMyTrucks = {},
             onNavigateToBookingRequests = {},
             onNavigateToMyQuotes = {},
+            onNavigateToInvoices = {},
             onLogout = {},
             userName = "",
             userId = ""

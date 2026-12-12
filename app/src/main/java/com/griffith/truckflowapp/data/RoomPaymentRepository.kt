@@ -24,7 +24,7 @@ class RoomPaymentRepository(
 
     // This function records a payment against an invoice.
     // It supports both partial and full payments.
-    override suspend fun recordPayment(payment: Payment) {
+    override suspend fun recordPayment(payment: Payment, clientId: String) {
         // I use a transaction to ensure the payment record and invoice balance are updated together.
         // If either operation fails, the entire transaction is rolled back.
         db.withTransaction {
@@ -37,6 +37,11 @@ class RoomPaymentRepository(
             // Retrieves the invoice associated with the payment.
             val invoice = invoiceDao.findById(payment.invoiceId)
                 ?: throw IllegalStateException("Invoice not found")
+
+            // I check that the invoice belongs to the client making the payment.
+            if (clientId.isBlank() || invoice.clientId != clientId) {
+                throw IllegalStateException("You cannot pay another client's invoice")
+            }
 
             // Prevents additional payments against a fully paid invoice.
             if (invoice.status == InvoiceStatus.PAID) {

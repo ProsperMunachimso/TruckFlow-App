@@ -44,6 +44,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.griffith.truckflowapp.data.Session
+import com.griffith.truckflowapp.screens.InvoiceDetailsScreen
+import com.griffith.truckflowapp.screens.InvoiceListScreen
 import com.griffith.truckflowapp.screens.MyQuotesScreen
 import com.griffith.truckflowapp.screens.SubmitQuoteScreen
 import com.griffith.truckflowapp.screens.ViewQuotesScreen
@@ -267,6 +269,10 @@ fun TruckFlowApp(
                 onNavigateToMyBookings = {
                     navController.navigate(NavRoutes.MY_BOOKINGS)
                 },
+                // Opens the client's invoice list and payment history.
+                onNavigateToInvoices = {
+                    navController.navigate(NavRoutes.INVOICE_LIST)
+                },
                 // Clears the session and returns the client to the login screen.
                 onLogout = performLogout,
                 // I capitalise the first letter of each word in the user's name.
@@ -415,6 +421,10 @@ fun TruckFlowApp(
                 onNavigateToMyQuotes = {
                     navController.navigate(NavRoutes.MY_QUOTES)
                 },
+                // Opens the owner's invoices and bookings awaiting invoice generation.
+                onNavigateToInvoices = {
+                    navController.navigate(NavRoutes.INVOICE_LIST)
+                },
                 // Clears the session and returns the client to the login screen.
                 onLogout = performLogout,
                 // Passes the logged-in user's name to the dashboard.
@@ -517,6 +527,63 @@ fun TruckFlowApp(
                     navController.navigate(
                         NavRoutes.submitQuoteRoute(bookingId)
                     )
+                }
+            )
+        }
+
+        // This route allows clients and truck owners to view their invoices.
+        composable(NavRoutes.INVOICE_LIST) {
+            InvoiceListScreen(
+                // Passes the authenticated user's ID to retrieve their invoices.
+                userId = currentSession?.userId ?: "",
+
+                // Determines which invoices and actions are displayed based on the user's role.
+                userRole = currentSession?.role ?: UserRole.CLIENT,
+
+                // Returns the user to their dashboard.
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                // Opens the details screen for the selected invoice.
+                onInvoiceClick = { invoiceId ->
+                    navController.navigate(
+                        NavRoutes.invoiceDetailsRoute(invoiceId)
+                    )
+                }
+            )
+        }
+
+        // This route displays the details and payment history of a selected invoice.
+        composable(
+            route = NavRoutes.INVOICE_DETAILS_PATTERN,
+            arguments = listOf(
+                // I use a String argument to pass the invoice ID between screens.
+                navArgument(NavRoutes.INVOICE_DETAILS_ARG) {
+                    type = NavType.StringType
+                }
+            )
+        ) { backStackEntry ->
+
+            // Retrieves the invoice ID passed through the navigation route.
+            val invoiceId = backStackEntry.arguments
+                ?.getString(NavRoutes.INVOICE_DETAILS_ARG) ?: ""
+
+            InvoiceDetailsScreen(
+                invoiceId = invoiceId,
+
+                // Passes the client's ID for payment ownership validation.
+                clientId = if (currentSession?.role == UserRole.CLIENT) {
+                    currentSession?.userId ?: ""
+                } else {
+                    ""
+                },
+                // Only clients can make payments towards their invoices.
+                // Truck owners can view invoice details and payment history.
+                canRecordPayment = currentSession?.role == UserRole.CLIENT,
+
+                // Returns the user to the invoice list.
+                onNavigateBack = {
+                    navController.popBackStack()
                 }
             )
         }

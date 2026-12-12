@@ -17,6 +17,6 @@ interface PaymentRepository {
         sinceMillis: Long
     ): Flow<Long>
 
-    // Records a payment and updates the associated invoice balance and status.
-    suspend fun recordPayment(payment: Payment)
+    // Records a payment made by the authenticated client.
+    suspend fun recordPayment(payment: Payment, clientId: String)
 }

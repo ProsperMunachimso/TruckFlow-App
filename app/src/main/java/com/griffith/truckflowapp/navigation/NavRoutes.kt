@@ -23,6 +23,12 @@ object NavRoutes {
     const val VIEW_QUOTES_PATTERN = "view_quotes/{bookingId}"
     const val VIEW_QUOTES_ARG = "bookingId"
     const val MY_QUOTES = "my_quotes"
+    // Route for clients and owners to view their invoices.
+    const val INVOICE_LIST = "invoice_list"
+    // Route pattern and argument for viewing a specific invoice.
+    const val INVOICE_DETAILS_PATTERN = "invoice_details/{invoiceId}"
+    const val INVOICE_DETAILS_ARG = "invoiceId"
+
     // This the helper function builds a concrete route for navigate().
     fun trackShipmentRoute(bookingId: String) = "track_shipment/$bookingId"
 
@@ -31,4 +37,8 @@ object NavRoutes {
 
     // I pass the booking ID so the client can view quotes for that booking.
     fun viewQuotesRoute(bookingId: String) = "view_quotes/$bookingId"
+
+    // Generates the navigation route using the selected invoice ID.
+    fun invoiceDetailsRoute(invoiceId: String) = "invoice_details/$invoiceId"
+
 }
