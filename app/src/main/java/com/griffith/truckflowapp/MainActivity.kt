@@ -617,7 +617,13 @@ fun TruckFlowApp(
 //                    navController.popBackStack() // This takes the user back to the previous screen.
 //                },
                 // Clears the session and returns the labourer to the login screen.
-                onLogout = performLogout
+                onLogout = performLogout,
+                // Passes the authenticated labourer's ID to manage their own jobs.
+                userId = if (currentSession?.role == UserRole.LABOURER) {
+                    currentSession?.userId ?: ""
+                } else {
+                    ""
+                }
             )
         }
 

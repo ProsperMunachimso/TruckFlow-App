@@ -64,4 +64,28 @@ interface BookingDao {
       AND status IN ('CONFIRMED', 'IN_TRANSIT', 'DELIVERED')
     ORDER BY rowid DESC """)
     fun observeAssignmentsForOwner(ownerId: String): Flow<List<RecentBooking>>
+
+    // Retrieves available jobs that require labour and have not been accepted.
+    // Only pending and confirmed bookings are available for labourers.
+    @Query(""" SELECT * FROM bookings
+    WHERE needsLabour = 1
+      AND acceptedByLabourerId IS NULL
+      AND status IN ('PENDING', 'CONFIRMED')
+    ORDER BY rowid DESC """)
+    fun observeAvailableLabourJobs(): Flow<List<RecentBooking>>
+
+    // Retrieves jobs accepted by the logged-in labourer that have not been completed.
+    @Query(""" SELECT * FROM bookings
+    WHERE acceptedByLabourerId = :labourerId
+      AND labourCompletedAt IS NULL
+    ORDER BY rowid DESC """)
+    fun observeAcceptedJobsFor(labourerId: String): Flow<List<RecentBooking>>
+
+    // Retrieves jobs completed by the logged-in labourer.
+    // I display the most recently completed jobs first.
+    @Query(""" SELECT * FROM bookings
+    WHERE acceptedByLabourerId = :labourerId
+      AND labourCompletedAt IS NOT NULL
+    ORDER BY labourCompletedAt DESC """)
+    fun observeCompletedJobsFor(labourerId: String): Flow<List<RecentBooking>>
 }

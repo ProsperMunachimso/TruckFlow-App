@@ -115,9 +115,11 @@ fun ClientTruckListScreen(
                 it.status == BookingStatus.DELIVERED
             },
 
-            // Counts pending bookings that still require labour.
+            // Counts labour requests that have not yet been accepted by a labourer.
+            // I include both pending and confirmed bookings because either can require labour.
             labourRequestsPending = bookings.count {
-                it.needsLabour && it.status == BookingStatus.PENDING
+                it.needsLabour && it.acceptedByLabourerId == null &&
+                        (it.status == BookingStatus.PENDING || it.status == BookingStatus.CONFIRMED)
             },
 
             // Converts the total amount paid from cents to euros.
@@ -298,7 +300,7 @@ fun ClientTruckListScreen(
             item { HorizontalDivider() }
 
             // This section displays the main actions available to the client.
-// Clients can create bookings, request labour and view their invoices.
+            // Clients can create bookings, request labour and view their invoices.
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(

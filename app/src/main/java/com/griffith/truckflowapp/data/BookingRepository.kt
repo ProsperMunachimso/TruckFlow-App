@@ -22,14 +22,33 @@ interface BookingRepository {
 
     // Observes an individual booking to retrieve its current shipment status.
     fun observeBookingById(bookingId: String): Flow<RecentBooking?>
+
+    // Retrieves available jobs that require labour and have not been accepted.
+    fun observeAvailableLabourJobs(): Flow<List<RecentBooking>>
+
+    // Retrieves unfinished jobs accepted by a specific labourer.
+    fun observeAcceptedJobsFor(labourerId: String): Flow<List<RecentBooking>>
+
+    // Retrieves jobs completed by a specific labourer.
+    fun observeCompletedJobsFor(labourerId: String): Flow<List<RecentBooking>>
+
     suspend fun refresh()
 
     // Adds a new booking using the details entered by the client.
     suspend fun addBooking(booking: RecentBooking)
 
-    // Updates the booking status to CONFIRMED and removes
-    // the labour requirement when a labourer accepts the job.
-    suspend fun acceptLabourJob(bookingId: String)
+    // Assigns a labourer to a booking without changing its shipment status.
+    // I pass the labourer's ID to associate the job with their account.
+    suspend fun assignLabourer(
+        bookingId: String,
+        labourerId: String
+    )
+
+    // Allows the assigned labourer to mark their job as completed.
+    suspend fun markLabourCompleted(
+        bookingId: String,
+        labourerId: String
+    )
 
     // Allows the assigned truck owner to update the shipment status.
     // I pass the owner's ID to validate booking ownership.

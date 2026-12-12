@@ -1,81 +1,157 @@
 package com.griffith.truckflowapp.screens
 
 import android.widget.Toast
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.AssignmentTurnedIn
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.griffith.truckflowapp.data.RepositoryProvider
 import com.griffith.truckflowapp.model.BookingStatus
 import com.griffith.truckflowapp.model.RecentBooking
 import com.griffith.truckflowapp.screens.components.BookingStatusChip
+import com.griffith.truckflowapp.ui.theme.SuccessGreen
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
 
-// This screen shows labourers the bookings that require loading or unloading assistance.
-// Accepting a job removes the outstanding labour requirement without changing the booking status.
+// This screen is for displaying available labour jobs and managing
+// the jobs accepted and completed by the logged-in labourer.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LabourerDashboardScreen(
-//    onNavigateBack: () -> Unit,
     onLogout: () -> Unit,
+    userId: String,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    // I use a coroutine scope to accept jobs without blocking the UI.
+
+    // I use a coroutine scope to perform database operations without blocking the UI.
     val scope = rememberCoroutineScope()
 
-    // I observe bookings from the Room repository so the screen automatically updates whenever a booking changes.
-    val bookings by RepositoryProvider.bookings.observeBookings()
+    // Stores the currently selected tab.
+    var selectedTab by remember { mutableStateOf(0) }
+
+    // Stores any errors that occur when accepting or completing jobs.
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    // Prevents repeated actions while a job is being updated.
+    var isProcessing by remember { mutableStateOf(false) }
+
+    val repository = RepositoryProvider.bookings
+
+    // Retrieves available labour jobs directly from Room.
+    val availableJobsFlow = remember(repository) {
+        repository.observeAvailableLabourJobs()
+    }
+
+    val availableJobs by availableJobsFlow
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
-    // I filter pending bookings that still require labour.
-    // Once a labourer accepts a job, it is removed from the available jobs list.
-    val availableJobs = remember(bookings) {
-        bookings.filter { it.needsLabour && it.status == BookingStatus.PENDING }
+    // Retrieves unfinished jobs belonging to the logged-in labourer.
+    val acceptedJobsFlow = remember(repository, userId) {
+        repository.observeAcceptedJobsFor(userId)
+    }
+
+    val acceptedJobs by acceptedJobsFlow
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+
+    // Retrieves the labourer's completed job history.
+    val completedJobsFlow = remember(repository, userId) {
+        repository.observeCompletedJobsFor(userId)
+    }
+
+    val completedJobs by completedJobsFlow
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+
+    // Combines accepted and completed jobs for the My Jobs tab.
+    // I use distinctBy to prevent duplicate cards during database updates.
+    val myJobs = remember(acceptedJobs, completedJobs) {
+        (completedJobs + acceptedJobs).distinctBy { it.id }
+    }
+
+    // Assigns the selected job to the logged-in labourer.
+    fun accept(booking: RecentBooking) {
+
+        if (isProcessing || userId.isBlank()) return
+
+        isProcessing = true
+        errorMessage = null
+
+        scope.launch {
+            try {
+                repository.assignLabourer(
+                    bookingId = booking.id,
+                    labourerId = userId
+                )
+
+                // Displays confirmation after the assignment is saved.
+                Toast.makeText(
+                    context,
+                    "Job accepted",
+                    Toast.LENGTH_SHORT
+                ).show()
+
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errorMessage = e.message ?: "Unable to accept job"
+            } finally {
+                isProcessing = false
+            }
+        }
+    }
+
+    // Allows the assigned labourer to mark their job as completed.
+    fun markComplete(booking: RecentBooking) {
+
+        if (isProcessing || userId.isBlank()) return
+
+        isProcessing = true
+        errorMessage = null
+
+        scope.launch {
+            try {
+                repository.markLabourCompleted(
+                    bookingId = booking.id,
+                    labourerId = userId
+                )
+
+                // Displays confirmation after the completion time is saved.
+                Toast.makeText(
+                    context,
+                    "Job completed",
+                    Toast.LENGTH_SHORT
+                ).show()
+
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errorMessage = e.message ?: "Unable to complete job"
+            } finally {
+                isProcessing = false
+            }
+        }
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Labourer Dashboard") },
+
                 // Displays the logout action in the top-right corner.
                 actions = {
                     IconButton(onClick = onLogout) {
@@ -85,97 +161,212 @@ fun LabourerDashboardScreen(
                         )
                     }
                 },
+
+                // Keeps the top bar consistent with the other dashboards.
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
+                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
                 )
             )
         }
     ) { padding ->
-        if (availableJobs.isEmpty()) {
-            // Show a friendly empty state when there are no pending labour jobs.
-            // This also appears after the labourer accepts the last available job.
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .padding(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = Icons.Filled.AssignmentTurnedIn,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(56.dp)
+
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+
+            // I use tabs to separate available jobs from the labourer's own jobs.
+            TabRow(selectedTabIndex = selectedTab) {
+
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = {
+                        selectedTab = 0
+                        errorMessage = null
+                    },
+                    text = {
+                        Text("Available (${availableJobs.size})")
+                    }
+                )
+
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = {
+                        selectedTab = 1
+                        errorMessage = null
+                    },
+                    text = {
+                        Text("My Jobs (${myJobs.size})")
+                    }
+                )
+            }
+
+            // Displays an error message if a database operation fails.
+            errorMessage?.let { message ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                ) {
                     Text(
-                        text = "You're all caught up",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = "New jobs appear here when clients request labour assistance.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = message,
+                        modifier = Modifier.padding(12.dp),
+                        color = MaterialTheme.colorScheme.onErrorContainer
                     )
                 }
             }
-        } else {
-            // LazyColumn only creates the job cards as they are needed,
-            // which is useful when the list contains multiple bookings.
-            LazyColumn(
-                modifier = modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                item {
-                    Column {
-                        Text(
-                            text = "${availableJobs.size} job${if (availableJobs.size == 1) "" else "s"} available",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "Accept a job to confirm you will be there.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+
+            // Displays available jobs when the first tab is selected.
+            if (selectedTab == 0) {
+
+                if (availableJobs.isEmpty()) {
+                    EmptyLabourerState(
+                        title = "You're all caught up",
+                        subtitle = "New jobs appear here when clients request labour assistance."
+                    )
+                } else {
+
+                    // I use LazyColumn to display job cards as they are needed.
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+
+                        // Uses the booking ID to identify each job in the list.
+                        items(availableJobs, key = { it.id }) { booking ->
+                            LabourJobCard(
+                                booking = booking,
+                                actionLabel = "Accept Job",
+                                onAction = { accept(booking) },
+                                isProcessing = isProcessing || userId.isBlank()
+                            )
+                        }
                     }
                 }
 
-                // Use the booking ID as the key so Compose can track each
-                // job consistently when the list changes.
-                items(availableJobs, key = { it.id }) { booking ->
-                    LabourJobCard(
-                        booking = booking,
-                        onAccept = {
-                            // I update the booking in Room through the shared repository.
-                            scope.launch {
-                                RepositoryProvider.bookings.acceptLabourJob(booking.id)
-                                // Displays a confirmation message after accepting the job.
-                                Toast.makeText(
-                                    context, "Job accepted", Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        }
+            } else {
+
+                // Displays the labourer's accepted and completed jobs.
+                if (myJobs.isEmpty()) {
+                    EmptyLabourerState(
+                        title = "No jobs yet",
+                        subtitle = "Accept an available job to see it here."
                     )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+
+                        items(myJobs, key = { it.id }) { booking ->
+
+                            // Completed and cancelled jobs cannot be completed again.
+                            val canComplete =
+                                booking.labourCompletedAt == null &&
+                                        booking.status != BookingStatus.CANCELLED
+
+                            LabourJobCard(
+                                booking = booking,
+                                actionLabel = if (canComplete) {
+                                    "Mark Complete"
+                                } else {
+                                    null
+                                },
+                                onAction = if (canComplete) {
+                                    { markComplete(booking) }
+                                } else {
+                                    null
+                                },
+                                isProcessing = isProcessing || userId.isBlank()
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-// This composable displays the details of an available labour job in a card.
+// This function displays a message when the selected tab contains no jobs.
+// I reuse it for both the Available and My Jobs tabs.
+@Composable
+private fun EmptyLabourerState(
+    title: String,
+    subtitle: String
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(
+                imageVector = Icons.Filled.AssignmentTurnedIn,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(56.dp)
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+// This function displays the details and current labour status of a job.
+// I reuse the same card for available, accepted and completed jobs.
 @Composable
 private fun LabourJobCard(
     booking: RecentBooking,
-    onAccept: () -> Unit
+    actionLabel: String?,
+    onAction: (() -> Unit)?,
+    isProcessing: Boolean
 ) {
+    // Determines the labour assignment status independently of the shipment status.
+    val isCompleted = booking.labourCompletedAt != null
+    val isAccepted = booking.acceptedByLabourerId != null
+    val isCancelled = booking.status == BookingStatus.CANCELLED
+
+    // Displays a heading based on the current labour status.
+    val labourStatus = when {
+        isCompleted -> "Completed"
+        isCancelled -> "Cancelled"
+        isAccepted -> "Job Accepted"
+        else -> "Labour Needed"
+    }
+
+    // Changes the icon colour depending on the labour status.
+    val statusColor = when {
+        isCompleted -> SuccessGreen
+        isCancelled -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.primary
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -183,34 +374,55 @@ private fun LabourJobCard(
         )
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
+
+            // Displays the labour status alongside the shipment status.
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+
+                // I use weight to prevent the heading from squeezing the status chip.
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Icon(
-                        imageVector = Icons.Filled.PersonAdd,
+                        imageVector = if (isCompleted) {
+                            Icons.Filled.CheckCircle
+                        } else {
+                            Icons.Filled.PersonAdd
+                        },
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = statusColor,
                         modifier = Modifier.size(20.dp)
                     )
+
                     Spacer(modifier = Modifier.width(8.dp))
+
                     Text(
-                        text = "Labour needed",
+                        text = labourStatus,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
 
-                // Reuse the shared status component to keep booking status
-                // indicators consistent across the application.
+                // Displays the shipment status using the shared status component.
                 BookingStatusChip(status = booking.status)
             }
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Display the pickup and delivery locations for the job.
+            // Displays the booking reference.
+            Text(
+                text = booking.id,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Displays the pickup and delivery locations.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Filled.LocationOn,
@@ -218,7 +430,9 @@ private fun LabourJobCard(
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp)
                 )
+
                 Spacer(modifier = Modifier.width(8.dp))
+
                 Text(
                     text = "${booking.pickup} → ${booking.delivery}",
                     style = MaterialTheme.typography.bodyLarge
@@ -227,8 +441,7 @@ private fun LabourJobCard(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // Show the scheduled pickup date so the labourer can see when
-            // the assistance will be required.
+            // Displays the scheduled pickup date.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Filled.DateRange,
@@ -236,7 +449,9 @@ private fun LabourJobCard(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp)
                 )
+
                 Spacer(modifier = Modifier.width(6.dp))
+
                 Text(
                     text = booking.pickupDate,
                     style = MaterialTheme.typography.bodySmall,
@@ -244,14 +459,19 @@ private fun LabourJobCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            // Only displays an action when the job can be accepted or completed.
+            if (actionLabel != null && onAction != null) {
 
-            // Pass the accept action from the dashboard into this reusable card.
-            Button(
-                onClick = onAccept,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Accept Job")
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Disables the button while a database operation is running.
+                Button(
+                    onClick = onAction,
+                    enabled = !isProcessing,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(actionLabel)
+                }
             }
         }
     }
