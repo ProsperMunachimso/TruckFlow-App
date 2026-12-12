@@ -24,7 +24,7 @@ import com.griffith.truckflowapp.model.User
         Invoice::class,
         Payment::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 @TypeConverters(
@@ -56,8 +56,8 @@ abstract class TruckFlowDatabase : RoomDatabase() {
                     TruckFlowDatabase::class.java,
                     "truckflow.db"
                 )
-                    // I register both migrations to preserve existing records when upgrading the database from version 3 or 4 to version 5.
-                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
+                    // I register both migrations to preserve existing records when upgrading the database from version 3 or 4 to version 5 and then version 6.
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
 
                     // Recreates the database if a required migration is missing.
                     .fallbackToDestructiveMigration()
@@ -128,8 +128,7 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
 }
 
 // This migration upgrades the database from version 4 to version 5.
-// I create the invoices and payments tables without deleting existing
-// bookings, trucks, users or quotes.
+// I create the invoices and payments tables without deleting existing bookings, trucks, users or quotes.
 val MIGRATION_4_5 = object : Migration(4, 5) {
 
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -199,6 +198,21 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
         // Improves the performance of queries when retrieving the payment history associated with an invoice.
         db.execSQL(
             "CREATE INDEX IF NOT EXISTS `index_payments_invoiceId` ON `payments` (`invoiceId`)"
+        )
+    }
+}
+
+// This migration upgrades the database from version 5 to version 6.
+// I add two nullable columns to support labourer assignment and completion without deleting existing bookings.
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // Stores the ID of the labourer who accepted the job.
+        db.execSQL(
+            "ALTER TABLE `bookings` ADD COLUMN `acceptedByLabourerId` TEXT"
+        )
+        // Stores the timestamp when the labourer completes the job.
+        db.execSQL(
+            "ALTER TABLE `bookings` ADD COLUMN `labourCompletedAt` INTEGER"
         )
     }
 }

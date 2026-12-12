@@ -48,7 +48,7 @@ object RepositoryProvider {
         val db = TruckFlowDatabase.getInstance(context)
 
         // Creates the repositories using their corresponding DAOs.
-        _bookings = RoomBookingRepository(db.bookingDao())
+        _bookings = RoomBookingRepository(db.bookingDao(), db = db) // Initialises the booking repository with the DAO and database to support transactional shipment status updates.
         _trucks = RoomTruckRepository(db.truckDao())
         // Retrieves the UserDao for registration, login and session validation.
         _users = db.userDao()

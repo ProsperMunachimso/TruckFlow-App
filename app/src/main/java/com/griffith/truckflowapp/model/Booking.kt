@@ -26,7 +26,9 @@ data class RecentBooking(
     val clientId: String = "",
     val assignedTruckId: String? = null,
     val assignedOwnerId: String? = null,
-    val acceptedQuoteId: String? = null
+    val acceptedQuoteId: String? = null,
+    val acceptedByLabourerId: String? = null, // Stores the ID of the labourer who accepted the job.
+    val labourCompletedAt: Long? = null // Stores the timestamp when the labourer completes the job.
 )
 
 // This enum class is for defining the different statuses a booking can have.

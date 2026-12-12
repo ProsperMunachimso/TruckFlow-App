@@ -51,4 +51,12 @@ interface BookingDao {
     // Returns the total number of bookings stored in the database.
     @Query("SELECT COUNT(*) FROM bookings")
     suspend fun count(): Int
+
+    // Retrieves bookings assigned to the logged-in truck owner.
+    // I use Flow so the owner's assigned bookings automatically update whenever their shipment status changes.
+    @Query(""" SELECT * FROM bookings
+    WHERE assignedOwnerId = :ownerId
+      AND status IN ('CONFIRMED', 'IN_TRANSIT', 'DELIVERED')
+    ORDER BY rowid DESC """)
+    fun observeAssignmentsForOwner(ownerId: String): Flow<List<RecentBooking>>
 }

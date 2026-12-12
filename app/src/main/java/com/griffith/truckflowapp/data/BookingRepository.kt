@@ -1,5 +1,6 @@
 package com.griffith.truckflowapp.data
 
+import com.griffith.truckflowapp.model.BookingStatus
 import com.griffith.truckflowapp.model.RecentBooking
 import kotlinx.coroutines.flow.Flow
 
@@ -16,6 +17,8 @@ interface BookingRepository {
 
     // Observes bookings belonging to a specific client.
     fun observeBookingsByClient(clientId: String): Flow<List<RecentBooking>>
+    // Retrieves bookings assigned to a specific truck owner.
+    fun observeAssignmentsForOwner(ownerId: String): Flow<List<RecentBooking>>
     suspend fun refresh()
 
     // Adds a new booking using the details entered by the client.
@@ -24,4 +27,12 @@ interface BookingRepository {
     // Updates the booking status to CONFIRMED and removes
     // the labour requirement when a labourer accepts the job.
     suspend fun acceptLabourJob(bookingId: String)
+
+    // Allows the assigned truck owner to update the shipment status.
+    // I pass the owner's ID to validate booking ownership.
+    suspend fun updateShipmentStatus(
+        bookingId: String,
+        newStatus: BookingStatus,
+        ownerId: String
+    )
 }
