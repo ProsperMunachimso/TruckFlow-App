@@ -1,35 +1,32 @@
 package com.griffith.truckflowapp.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import android.util.Patterns
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Engineering
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.griffith.truckflowapp.data.IdGenerator
 import com.griffith.truckflowapp.data.PasswordHasher
@@ -37,331 +34,539 @@ import com.griffith.truckflowapp.data.RepositoryProvider
 import com.griffith.truckflowapp.data.SessionManager
 import com.griffith.truckflowapp.model.User
 import com.griffith.truckflowapp.model.UserRole
+import com.griffith.truckflowapp.screens.components.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-// This screen allows new users to register and select their preferred role.
+// This screen allows new users to create an account and select their preferred role.
 // I store their details in Room and create a session after successful registration.
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RegisterScreen(
     sessionManager: SessionManager,
     onRegisterSuccess: (UserRole) -> Unit,
-    onNavigateToLogin: () -> Unit
+    onNavigateToLogin: () -> Unit,
+    onNavigateBack: () -> Unit
 ) {
-
-    // I use remember and mutableStateOf to retain the form values
-    // and update the UI when the user enters new details.
+    // Stores the user's registration details during recomposition.
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
 
     // Sets Client as the default role during registration.
-    var selectedRole by remember { mutableStateOf(UserRole.CLIENT) }
+    var selectedRole by remember {
+        mutableStateOf(UserRole.CLIENT)
+    }
 
-    // Controls whether the role dropdown is open or closed.
-    var roleDropdownExpanded by remember { mutableStateOf(false) }
+    // Stores individual validation errors for each input field.
+    var nameError by remember { mutableStateOf<String?>(null) }
+    var emailError by remember { mutableStateOf<String?>(null) }
+    var passwordError by remember { mutableStateOf<String?>(null) }
+    var confirmPasswordError by remember {
+        mutableStateOf<String?>(null)
+    }
 
-    // Stores any validation or registration errors.
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    // Stores general errors that occur during registration.
+    var errorMessage by remember {
+        mutableStateOf<String?>(null)
+    }
 
-    // Tracks whether a registration attempt is currently in progress.
-    var isRegistering by remember { mutableStateOf(false) }
+    // Tracks whether a registration attempt is in progress.
+    var isRegistering by remember {
+        mutableStateOf(false)
+    }
 
-    // I use a coroutine scope to perform suspend functions
-    // such as database and DataStore operations.
+    // I use a coroutine scope to perform database and session operations.
     val scope = rememberCoroutineScope()
+
+    // Allows me to dismiss the keyboard when the form is submitted.
+    val focusManager = LocalFocusManager.current
+
+    // Prevents the user from leaving during a registration operation.
+    BackHandler(enabled = isRegistering) {}
 
     // Validates the registration details and creates a new user account.
     fun attemptRegister() {
 
-        // Clears any error from a previous registration attempt.
+        // Prevents multiple registration attempts at the same time.
+        if (isRegistering) return
+
+        // Clears errors from previous registration attempts.
+        nameError = null
+        emailError = null
+        passwordError = null
+        confirmPasswordError = null
         errorMessage = null
 
-        // Removes unnecessary spaces and converts the email to lowercase.
-        // This keeps email addresses consistent during registration and login.
+        // Normalises the user's details before validation and storage.
+        val trimmedName = name.trim()
         val trimmedEmail = email.trim().lowercase()
 
-        // Validates the form before performing any database operations.
-        when {
-
-            // Ensures the user has entered their name.
-            name.isBlank() -> {
-                errorMessage = "Name is required"
-                return
-            }
-
-            // Ensures an email address has been provided.
-            trimmedEmail.isBlank() -> {
-                errorMessage = "Email is required"
-                return
-            }
-
-            // Performs a basic check on the email format.
-            !trimmedEmail.contains("@") -> {
-                errorMessage = "Enter a valid email"
-                return
-            }
-
-            // Enforces the minimum password length.
-            password.length < 6 -> {
-                errorMessage = "Password must be at least 6 characters"
-                return
-            }
-
-            // Ensures both passwords match before creating the account.
-            password != confirmPassword -> {
-                errorMessage = "Passwords do not match"
-                return
-            }
+        // Ensures the user has entered their name.
+        nameError = if (trimmedName.isBlank()) {
+            "Name is required"
+        } else {
+            null
         }
 
-        // Updates the registration state after validation succeeds.
+        // I use Android's email pattern to validate the email address.
+        emailError = when {
+            trimmedEmail.isBlank() ->
+                "Email is required"
+
+            !Patterns.EMAIL_ADDRESS.matcher(trimmedEmail).matches() ->
+                "Enter a valid email address"
+
+            else -> null
+        }
+
+        // Checks that the password meets the minimum length requirement.
+        passwordError = when {
+            password.isBlank() ->
+                "Password is required"
+
+            password.length < 6 ->
+                "Password must be at least 6 characters"
+
+            else -> null
+        }
+
+        // Ensures the user has confirmed their password correctly.
+        confirmPasswordError = when {
+            confirmPassword.isBlank() ->
+                "Please confirm your password"
+
+            password != confirmPassword ->
+                "Passwords do not match"
+
+            else -> null
+        }
+
+        // Stops registration if any of the input fields contain errors.
+        if (
+            nameError != null ||
+            emailError != null ||
+            passwordError != null ||
+            confirmPasswordError != null
+        ) {
+            return
+        }
+
+        // Removes focus from the input fields and dismisses the keyboard.
+        focusManager.clearFocus()
+
+        // Disables form interactions while registration is in progress.
         isRegistering = true
 
+        // Captures the selected role and password before starting the coroutine.
+        val registrationRole = selectedRole
+        val enteredPassword = password
+
         scope.launch {
+            try {
+                // Checks Room for an existing account with the same email.
+                val existingUser = RepositoryProvider.users
+                    .findByEmail(trimmedEmail)
 
-            // Checks Room for an existing account with the same email.
-            val existing = RepositoryProvider.users.findByEmail(trimmedEmail)
+                // Prevents multiple accounts from using the same email address.
+                if (existingUser != null) {
+                    emailError = "An account with that email already exists"
+                    return@launch
+                }
 
-            // Prevents duplicate registration and displays a friendly error.
-            // The unique email index in Room also prevents duplicate accounts.
-            if (existing != null) {
-                errorMessage = "An account with that email already exists"
+                // Password hashing is computationally expensive.
+                // I perform it on a background dispatcher to keep the UI responsive.
+                val (salt, hash) = withContext(Dispatchers.Default) {
+
+                    // Generates a unique random salt for the new account.
+                    val generatedSalt = PasswordHasher.generateSalt()
+
+                    // Hashes the password so the original password is never
+                    // stored in the database.
+                    val generatedHash = PasswordHasher.hash(
+                        enteredPassword,
+                        generatedSalt
+                    )
+
+                    // Returns both values to the registration coroutine.
+                    Pair(generatedSalt, generatedHash)
+                }
+
+                // Creates a new user using the validated registration details.
+                val newUser = User(
+
+                    // Generates a unique identifier for the account.
+                    id = IdGenerator.newUserId(),
+
+                    email = trimmedEmail,
+                    name = trimmedName,
+
+                    // Stores the hash and salt for future password verification.
+                    passwordHash = hash,
+                    salt = salt,
+
+                    // Determines which dashboard the user can access.
+                    role = registrationRole
+                )
+
+                // Saves the new account permanently in the local Room database.
+                RepositoryProvider.users.insert(newUser)
+
+                // Automatically logs the user in by saving their session in DataStore.
+                sessionManager.saveSession(newUser)
+
+                // Passes the registered user's role to the navigation callback.
+                onRegisterSuccess(newUser.role)
+
+            } catch (e: CancellationException) {
+
+                // Allows coroutine cancellation to propagate correctly.
+                throw e
+
+            } catch (e: Exception) {
+
+                // Displays a friendly error if registration or session storage fails.
+                errorMessage =
+                    "Unable to complete registration. Please try again."
+
+            } finally {
+
+                // Restores the form interactions when the operation finishes.
                 isRegistering = false
-                return@launch
             }
-
-            // Generates a unique random salt for the user's password.
-            val salt = PasswordHasher.generateSalt()
-
-            // I hash the password using PBKDF2 and the generated salt
-            // so the original password is never stored in the database.
-            val hash = PasswordHasher.hash(password, salt)
-
-            // Creates a new User object using the validated details.
-            val newUser = User(
-
-                // Generates a unique ID instead of using an incrementing counter.
-                id = IdGenerator.newUserId(),
-
-                email = trimmedEmail,
-                name = name.trim(),
-
-                // Stores the hash and salt for future password verification.
-                passwordHash = hash,
-                salt = salt,
-
-                // Stores the role that determines which dashboard the user can access.
-                role = selectedRole
-            )
-
-            // Saves the new user permanently in the local Room database.
-            RepositoryProvider.users.insert(newUser)
-
-            // I automatically log the user in by saving their session in DataStore.
-            // This allows them to remain logged in after restarting the application.
-            sessionManager.saveSession(newUser)
-
-            // Marks the registration process as complete.
-            isRegistering = false
-
-            // Passes the selected role to the navigation callback
-            // so the appropriate dashboard can be opened.
-            onRegisterSuccess(selectedRole)
         }
     }
 
-    // Displays the registration form in a vertical layout.
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-
-            // Allows the user to scroll through the form on smaller screens.
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-
-        // Centres the registration form on the screen.
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+    // I reuse the authentication layout to maintain the same background,
+    // branding and navigation design as the login screen.
+    AuthLayout(
+        onNavigateBack = onNavigateBack,
+        enabled = !isRegistering
     ) {
-
-        // Registration screen heading.
-        Text(
-            text = "Create Account",
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold
+        AuthHeading(
+            title = "Create your account",
+            description = "Join TruckFlow and start moving forward."
         )
 
-        Text(
-            text = "Join TruckFlow",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+        // Allows the user to select their role before entering their details.
+        RegisterRoleSelection(
+            selectedRole = selectedRole,
+            onRoleSelected = {
+                selectedRole = it
+                errorMessage = null
+            },
+            enabled = !isRegistering
         )
 
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Allows the user to enter their full name.
-        OutlinedTextField(
+        // Displays the user's full name input.
+        AuthTextField(
             value = name,
             onValueChange = {
                 name = it
 
-                // Clears the error when the user updates their input.
+                // Clears the validation error when the user corrects their input.
+                nameError = null
                 errorMessage = null
             },
-            label = { Text("Full Name") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
+            label = "Full name",
+            placeholder = "Enter your full name",
+            icon = Icons.Default.Person,
+            enabled = !isRegistering,
+            error = nameError,
+            imeAction = ImeAction.Next
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Allows the user to enter the email they will use during login.
-        OutlinedTextField(
+        // Displays the email address that will be used during login.
+        AuthTextField(
             value = email,
             onValueChange = {
                 email = it
+                emailError = null
                 errorMessage = null
             },
-            label = { Text("Email") },
-            singleLine = true,
+            label = "Email address",
+            placeholder = "Enter your email",
+            icon = Icons.Default.Email,
+            enabled = !isRegistering,
+            error = emailError,
 
-            // Displays a keyboard suited to entering email addresses.
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            modifier = Modifier.fillMaxWidth()
+            // Displays a keyboard suitable for entering email addresses.
+            keyboardType = KeyboardType.Email,
+            imeAction = ImeAction.Next
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Allows the user to create a password for their account.
-        OutlinedTextField(
+        // Allows the user to create and optionally reveal their password.
+        AuthPasswordField(
             value = password,
             onValueChange = {
                 password = it
+                passwordError = null
+
+                // Changing the password can affect the confirmation field.
+                confirmPasswordError = null
                 errorMessage = null
             },
-            label = { Text("Password (min 6 characters)") },
-            singleLine = true,
-
-            // Hides the password characters while the user is typing.
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier.fillMaxWidth()
+            label = "Password",
+            placeholder = "At least 6 characters",
+            enabled = !isRegistering,
+            error = passwordError,
+            imeAction = ImeAction.Next
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Allows the user to confirm their password to avoid typing mistakes.
-        OutlinedTextField(
+        // Allows the user to confirm their password before registration.
+        AuthPasswordField(
             value = confirmPassword,
             onValueChange = {
                 confirmPassword = it
+                confirmPasswordError = null
                 errorMessage = null
             },
-            label = { Text("Confirm Password") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier.fillMaxWidth()
+            label = "Confirm password",
+            placeholder = "Re-enter your password",
+            enabled = !isRegistering,
+            error = confirmPasswordError,
+            imeAction = ImeAction.Done,
+
+            // Allows the user to submit the registration form using the keyboard.
+            keyboardActions = KeyboardActions(
+                onDone = { attemptRegister() }
+            )
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        // Displays general registration errors when necessary.
+        errorMessage?.let { message ->
+            AuthErrorMessage(message)
+        }
 
-        // I use a dropdown menu to allow users to select one of the three roles.
-        ExposedDropdownMenuBox(
-            expanded = roleDropdownExpanded,
+        Spacer(modifier = Modifier.height(4.dp))
 
-            // Updates the dropdown state when the user interacts with it.
-            onExpandedChange = { roleDropdownExpanded = it }
+        // Displays the registration button and its loading state.
+        AuthButton(
+            text = "Create Account",
+            loadingText = "Creating account...",
+            isLoading = isRegistering,
+            onClick = { attemptRegister() }
+        )
+
+        // Allows existing users to navigate directly to the login screen.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            OutlinedTextField(
-
-                // Converts the selected UserRole enum into a readable label.
-                value = when (selectedRole) {
-                    UserRole.CLIENT -> "Client"
-                    UserRole.OWNER -> "Truck Owner"
-                    UserRole.LABOURER -> "Labourer"
-                },
-                onValueChange = { },
-
-                // Prevents users from manually entering an unsupported role.
-                readOnly = true,
-                label = { Text("Role") },
-
-                // Displays an arrow indicating whether the dropdown is expanded.
-                trailingIcon = {
-                    ExposedDropdownMenuDefaults.TrailingIcon(
-                        expanded = roleDropdownExpanded
-                    )
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-
-                    // Anchors the dropdown menu to the role input field.
-                    .menuAnchor(
-                        androidx.compose.material3.MenuAnchorType.PrimaryNotEditable
-                    )
+            Text(
+                text = "Already have an account?",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            ExposedDropdownMenu(
-                expanded = roleDropdownExpanded,
-
-                // Closes the dropdown when the user dismisses it.
-                onDismissRequest = { roleDropdownExpanded = false }
+            TextButton(
+                onClick = onNavigateToLogin,
+                enabled = !isRegistering
             ) {
-
-                // Maps each supported role to its corresponding display label.
-                listOf(
-                    UserRole.CLIENT to "Client",
-                    UserRole.OWNER to "Truck Owner",
-                    UserRole.LABOURER to "Labourer"
-                ).forEach { (role, label) ->
-
-                    // Creates a selectable menu item for each role.
-                    DropdownMenuItem(
-                        text = { Text(label) },
-                        onClick = {
-
-                            // Stores the selected role and closes the dropdown.
-                            selectedRole = role
-                            roleDropdownExpanded = false
-                        }
-                    )
-                }
+                Text(
+                    text = "Sign In",
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
+    }
+}
 
-        // Only displays the error message when a validation error exists.
-        if (errorMessage != null) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = errorMessage!!,
-                style = MaterialTheme.typography.bodySmall,
+// This composable allows users to choose between the three supported roles.
+// I use selectable cards instead of a dropdown to make the options more visible.
+@Composable
+private fun RegisterRoleSelection(
+    selectedRole: UserRole,
+    onRoleSelected: (UserRole) -> Unit,
+    enabled: Boolean
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = "I want to join as",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold
+        )
 
-                // Uses the theme's error colour to distinguish validation messages.
-                color = MaterialTheme.colorScheme.error
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+
+                // Identifies the cards as a group of mutually exclusive options.
+                .selectableGroup()
+
+                // Allows all three cards to maintain the same height.
+                .height(IntrinsicSize.Min),
+
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Displays the client role for users who want to book trucks.
+            RegisterRoleCard(
+                title = "Client",
+                icon = Icons.Default.Inventory2,
+                selected = selectedRole == UserRole.CLIENT,
+                enabled = enabled,
+                onClick = {
+                    onRoleSelected(UserRole.CLIENT)
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+
+            // Displays the truck owner role for users managing their fleet.
+            RegisterRoleCard(
+                title = "Truck\nOwner",
+                icon = Icons.Default.LocalShipping,
+                selected = selectedRole == UserRole.OWNER,
+                enabled = enabled,
+                onClick = {
+                    onRoleSelected(UserRole.OWNER)
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+
+            // Displays the labourer role for users looking for available jobs.
+            RegisterRoleCard(
+                title = "Labourer",
+                icon = Icons.Default.Engineering,
+                selected = selectedRole == UserRole.LABOURER,
+                enabled = enabled,
+                onClick = {
+                    onRoleSelected(UserRole.LABOURER)
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             )
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        // Changes the description according to the currently selected role.
+        // This helps new users understand which account type suits them.
+        Text(
+            text = when (selectedRole) {
+                UserRole.CLIENT ->
+                    "Book trucks and manage your shipments."
 
-        // Starts the registration process when the user presses the button.
-        Button(
-            onClick = { attemptRegister() },
+                UserRole.OWNER ->
+                    "Manage your fleet and respond to booking requests."
 
-            // Prevents multiple registration attempts at the same time.
-            enabled = !isRegistering,
-            modifier = Modifier.fillMaxWidth()
+                UserRole.LABOURER ->
+                    "Find available jobs and manage your assignments."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+// Provides a reusable selectable card for each registration role.
+@Composable
+private fun RegisterRoleCard(
+    title: String,
+    icon: ImageVector,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+
+    // Changes the content colour depending on whether the card is selected.
+    val contentColor = if (selected) {
+        colors.primary
+    } else {
+        colors.onSurfaceVariant
+    }
+
+    OutlinedCard(
+        modifier = modifier
+
+            // I use selectable instead of clickable so accessibility services
+            // can identify the card's selection state.
+            .selectable(
+                selected = selected,
+                enabled = enabled,
+                onClick = onClick,
+                role = Role.RadioButton
+            ),
+
+        shape = RoundedCornerShape(16.dp),
+
+        // Highlights the selected card using the current theme's primary colour.
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) {
+                colors.primary
+            } else {
+                colors.outlineVariant
+            }
+        ),
+
+        // Uses a subtle background highlight for the selected role.
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = if (selected) {
+                colors.primary.copy(alpha = 0.10f)
+            } else {
+                colors.surface
+            }
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = 6.dp,
+                    vertical = 14.dp
+                ),
+
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            // Displays an icon representing the account type.
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(32.dp)
+            )
 
-            // Changes the button text to indicate registration progress.
-            Text(if (isRegistering) "Creating account…" else "Register")
-        }
+            // Displays the role name using a consistent minimum height.
+            Box(
+                modifier = Modifier.heightIn(min = 40.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (selected) {
+                        FontWeight.Bold
+                    } else {
+                        FontWeight.Medium
+                    },
+                    color = contentColor,
+                    textAlign = TextAlign.Center
+                )
+            }
 
-        // Allows users who already have an account to return to the login screen.
-        TextButton(onClick = onNavigateToLogin) {
-            Text("Already have an account? Sign in")
+            // Provides an additional visual indication of the selected role.
+            Icon(
+                imageVector = if (selected) {
+                    Icons.Default.CheckCircle
+                } else {
+                    Icons.Default.RadioButtonUnchecked
+                },
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }

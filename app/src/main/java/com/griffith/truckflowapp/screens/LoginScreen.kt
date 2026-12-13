@@ -1,171 +1,316 @@
 package com.griffith.truckflowapp.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.griffith.truckflowapp.data.PasswordHasher
 import com.griffith.truckflowapp.data.RepositoryProvider
 import com.griffith.truckflowapp.data.SessionManager
 import com.griffith.truckflowapp.model.UserRole
+import com.griffith.truckflowapp.screens.components.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // This screen allows registered users to log into the application.
 // I verify their credentials against Room and save their session using DataStore.
+// I also reuse the shared authentication components to maintain a consistent design.
 @Composable
 fun LoginScreen(
     sessionManager: SessionManager,
     onLoginSuccess: (UserRole) -> Unit,
-    onNavigateToRegister: () -> Unit
+    onNavigateToRegister: () -> Unit,
+    onNavigateBack: () -> Unit
 ) {
-
-    // Stores the user's login details and the current state of the form.
+    // I use mutable state to store the user's credentials
+    // and update the interface when their input changes.
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+
+    // Stores validation errors for each input field separately.
+    var emailError by remember { mutableStateOf<String?>(null) }
+    var passwordError by remember { mutableStateOf<String?>(null) }
+
+    // Stores general authentication errors such as incorrect credentials.
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    // Tracks whether a login attempt is currently in progress.
     var isLoggingIn by remember { mutableStateOf(false) }
 
     // I use a coroutine scope to perform database and session operations.
     val scope = rememberCoroutineScope()
 
+    // Allows me to remove focus from the input fields when submitting the form.
+    val focusManager = LocalFocusManager.current
+
+    // Intercepts the system back action while authentication is in progress.
+    // This prevents the user from leaving before the operation finishes.
+    BackHandler(enabled = isLoggingIn) {}
+
     // Validates the user's credentials and creates a login session.
     fun attemptLogin() {
+
+        // Prevents another login attempt if one is already in progress.
+        if (isLoggingIn) return
+
+        // Clears errors from previous login attempts.
+        emailError = null
+        passwordError = null
         errorMessage = null
 
-        // Checks that both fields have been completed.
-        if (email.isBlank() || password.isBlank()) {
-            errorMessage = "Email and password are required"
+        // Removes unnecessary spaces and converts the email to lowercase.
+        // This matches the email format used during registration.
+        val trimmedEmail = email.trim().lowercase()
+
+        // Validates the email before accessing the database.
+        emailError = when {
+            trimmedEmail.isBlank() -> "Email is required"
+
+            // I use Android's email pattern to check the format of the address.
+            !android.util.Patterns.EMAIL_ADDRESS
+                .matcher(trimmedEmail).matches() ->
+                "Enter a valid email address"
+
+            // No error is returned if the email passes validation.
+            else -> null
+        }
+
+        // Ensures that the user has entered their password.
+        passwordError = if (password.isBlank()) {
+            "Password is required"
+        } else {
+            null
+        }
+
+        // Stops the login attempt if either field contains a validation error.
+        if (emailError != null || passwordError != null) {
             return
         }
 
+        // Removes focus from the input fields and dismisses the keyboard.
+        focusManager.clearFocus()
+
+        // Updates the UI to display the loading state and disable form interactions.
         isLoggingIn = true
 
+        // Captures the password before starting the asynchronous operation.
+        val enteredPassword = password
+
         scope.launch {
+            try {
+                // Retrieves the registered user from Room using their email address.
+                val user = RepositoryProvider.users
+                    .findByEmail(trimmedEmail)
 
-            // Retrieves the user from Room using their email address.
-            val user = RepositoryProvider.users.findByEmail(email.trim().lowercase())
+                // Stops authentication if no matching account exists.
+                if (user == null) {
+                    // I use a general error message to avoid revealing
+                    // whether an email address is registered.
+                    errorMessage = "Incorrect email or password"
+                    return@launch
+                }
 
-            if (user == null) {
-                errorMessage = "No account with that email"
+                // Password verification is a computationally expensive operation.
+                // I use Dispatchers.Default to prevent it from blocking the main UI thread.
+                val passwordOk = withContext(Dispatchers.Default) {
+
+                    // Compares the entered password against the stored hash
+                    // using the salt generated during registration.
+                    PasswordHasher.verify(
+                        enteredPassword,
+                        user.salt,
+                        user.passwordHash
+                    )
+                }
+
+                // Prevents access to the application if the password is incorrect.
+                if (!passwordOk) {
+                    errorMessage = "Incorrect email or password"
+                    return@launch
+                }
+
+                // Saves the authenticated user's session in DataStore.
+                // This allows the user to remain logged in after restarting the application.
+                sessionManager.saveSession(user)
+
+                // Passes the authenticated user's role to MainActivity
+                // so the appropriate dashboard can be opened.
+                onLoginSuccess(user.role)
+
+            } catch (e: CancellationException) {
+
+                // Allows coroutine cancellation to propagate correctly.
+                throw e
+
+            } catch (e: Exception) {
+
+                // Displays a friendly error if authentication or session storage fails.
+                errorMessage = "Unable to sign in. Please try again."
+
+            } finally {
+
+                // Resets the loading state regardless of whether authentication succeeds or fails.
                 isLoggingIn = false
-                return@launch
             }
-
-            // Verifies the entered password using the user's stored salt and hash.
-            val passwordOk = PasswordHasher.verify(password, user.salt, user.passwordHash)
-
-            if (!passwordOk) {
-                errorMessage = "Incorrect password"
-                isLoggingIn = false
-                return@launch
-            }
-
-            // Saves the session so the user remains logged in after restarting the app.
-            sessionManager.saveSession(user)
-            isLoggingIn = false
-
-            // Navigates to the dashboard associated with the user's role.
-            onLoginSuccess(user.role)
         }
     }
 
-    // Displays the login form in the centre of the screen.
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+    // I use the shared authentication layout for the background,
+    // branding, scrolling behaviour and back navigation.
+    AuthLayout(
+        onNavigateBack = onNavigateBack,
+
+        // Disables the back arrow during authentication.
+        enabled = !isLoggingIn
     ) {
-        Text(
-            text = "TruckFlow",
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Displays the login screen's heading and introductory message.
+        AuthHeading(
+            title = "Welcome back",
+            description = "Sign in to continue your TruckFlow journey."
         )
 
-        Text(
-            text = "Sign in to continue",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Spacer(modifier = Modifier.height(8.dp))
 
-        Spacer(modifier = Modifier.height(32.dp))
-
-        // Email input field with an email-specific keyboard.
-        OutlinedTextField(
+        // Displays the email input using the shared authentication field.
+        AuthTextField(
             value = email,
-            onValueChange = { email = it; errorMessage = null },
-            label = { Text("Email") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            modifier = Modifier.fillMaxWidth()
+
+            // Updates the email state whenever the user changes their input.
+            onValueChange = {
+                email = it
+
+                // Clears previous errors so the user can correct their details.
+                emailError = null
+                errorMessage = null
+            },
+
+            label = "Email address",
+            placeholder = "Enter your email",
+            icon = Icons.Default.Email,
+
+            // Prevents changes to the email during authentication.
+            enabled = !isLoggingIn,
+
+            // Passes the email validation error to the reusable input field.
+            error = emailError,
+
+            // Displays a keyboard suitable for entering email addresses.
+            keyboardType = KeyboardType.Email,
+
+            // Allows the user to move to the password field using the keyboard.
+            imeAction = ImeAction.Next
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Hides the password characters while the user is typing.
-        OutlinedTextField(
+        // Displays the reusable password field with its visibility toggle.
+        AuthPasswordField(
             value = password,
-            onValueChange = { password = it; errorMessage = null },
-            label = { Text("Password") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier.fillMaxWidth()
+
+            // Updates the password state and clears previous errors.
+            onValueChange = {
+                password = it
+                passwordError = null
+                errorMessage = null
+            },
+
+            enabled = !isLoggingIn,
+            error = passwordError,
+
+            // Displays the Done action because this is the final input field.
+            imeAction = ImeAction.Done,
+
+            // I allow users to submit the form using the keyboard
+            // instead of having to press the Sign In button.
+            keyboardActions = KeyboardActions(
+                onDone = { attemptLogin() }
+            )
         )
 
-        // Displays an error message if the login attempt fails.
-        if (errorMessage != null) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = errorMessage!!,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
-            )
+        // Only displays the general error card when an authentication error exists.
+        errorMessage?.let { message ->
+            AuthErrorMessage(message)
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
-        // Disables the button while a login attempt is in progress.
-        Button(
-            onClick = { attemptLogin() },
-            enabled = !isLoggingIn,
-            modifier = Modifier.fillMaxWidth()
+        // Displays the shared authentication button.
+        AuthButton(
+            text = "Sign In",
+
+            // Changes the button text while the credentials are being verified.
+            loadingText = "Signing in...",
+
+            // Passes the current authentication state to control the loading indicator.
+            isLoading = isLoggingIn,
+
+            // Starts the login process when the user presses the button.
+            onClick = { attemptLogin() }
+        )
+
+        // Places the registration prompt and Sign Up button beside each other.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            Text(
+                text = "Don't have an account?",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
-            // Displays a loading indicator while verifying the user's credentials.
-            if (isLoggingIn) {
-                CircularProgressIndicator(modifier = Modifier.height(20.dp))
-            } else {
-                Text("Sign In")
+            // Allows new users to navigate to the registration screen.
+            TextButton(
+                onClick = onNavigateToRegister,
+
+                // Prevents navigation while the login operation is in progress.
+                enabled = !isLoggingIn
+            ) {
+                Text(
+                    text = "Sign Up",
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
 
-        // Allows new users to navigate to the registration screen.
-        TextButton(onClick = onNavigateToRegister) {
-            Text("Don't have an account? Register")
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Displays information about how the application stores authentication details.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Uses a shield icon to visually represent the authentication information.
+            Icon(
+                imageVector = Icons.Default.Shield,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+
+            Spacer(modifier = Modifier.width(6.dp))
+
+            // Informs the user that their credentials are stored on the device.
+            Text(
+                text = "Your credentials are stored locally.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

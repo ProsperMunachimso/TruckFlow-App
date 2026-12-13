@@ -296,6 +296,11 @@ fun TruckFlowApp(
             LoginScreen(
                 sessionManager = sessionManager,
 
+                // Returns the user to the welcome screen.
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+
                 // Navigates to the appropriate dashboard after successful login.
                 onLoginSuccess = { role ->
                     navController.navigate(dashboardRoute(role)) {
@@ -327,6 +332,10 @@ fun TruckFlowApp(
             RegisterScreen(
                 sessionManager = sessionManager,
 
+                // Returns the user to the welcome screen.
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
                 // Opens the dashboard associated with the newly registered user's role.
                 onRegisterSuccess = { role ->
                     navController.navigate(dashboardRoute(role)) {
