@@ -57,13 +57,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import com.griffith.truckflowapp.screens.SettingsScreen
 import androidx.compose.runtime.key
+import com.griffith.truckflowapp.screens.StartupScreen
 import com.griffith.truckflowapp.screens.WelcomeScreen
+import com.griffith.truckflowapp.screens.StartupErrorScreen
 
 // This class is for starting the application and setting up the main layout.
 // I used a single Activity with Compose Navigation to manage the different screens.
 
 class MainActivity : ComponentActivity() {
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // I use enableEdgeToEdge to allow the app to draw behind the system bars.
@@ -105,7 +106,6 @@ class MainActivity : ComponentActivity() {
 
             // I use a coroutine scope because DataStore writes are suspend operations.
             val themeScope = rememberCoroutineScope()
-
             // Saves the selected theme preference to DataStore.
             val onThemeModeChanged: (ThemeMode) -> Unit = { selectedMode ->
                 // Prevents appearance preferences from being saved without a user account.
@@ -164,7 +164,6 @@ fun TruckFlowApp(
     onThemeModeChanged: (ThemeMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
-
     // I use rememberNavController to manage navigation and the back stack.
     val navController = rememberNavController()
     val context = LocalContext.current
@@ -174,49 +173,55 @@ fun TruckFlowApp(
         SessionManager(context.applicationContext)
     }
     // I observe the current session to retrieve the logged-in user's details.
-    val currentSession by sessionManager.session
-        .collectAsStateWithLifecycle(initialValue = null)
+    val currentSession by sessionManager.session.collectAsStateWithLifecycle(initialValue = null)
 
     // Stores the validated session and tracks the initial session check.
     var session by remember { mutableStateOf<Session?>(null) }
     var isCheckingSession by remember { mutableStateOf(true) }
     var sessionError by remember { mutableStateOf(false) }
 
-    // I validate the saved session against Room when the application launches.
-    LaunchedEffect(Unit) {
+    // I use this counter to restart session validation when the user retries.
+    var sessionRetryCount by remember {
+        mutableStateOf(0)
+    }
+
+    // Validates the session during startup and whenever a retry is requested.
+    LaunchedEffect(sessionRetryCount) {
+        // Resets the previous state before attempting validation.
+        isCheckingSession = true
+        sessionError = false
         try {
             session = sessionManager.validateSession(RepositoryProvider.users)
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            session = null
             sessionError = true
         } finally {
             isCheckingSession = false
         }
     }
 
-    // Displays a loading indicator while checking the saved session.
+    // Displays the branded startup screen while validation is in progress.
     if (isCheckingSession) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator()
-        }
-        return
-    }
-    // Prevents navigation if the saved session could not be validated.
-    if (sessionError) {
-        Box(
-            modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center
-        ) {
-            androidx.compose.material3.Text(
-                "Unable to check session. Please reopen the app."
-            )
-        }
+        StartupScreen(modifier = modifier)
         return
     }
 
+    // Allows the user to retry if session validation fails.
+    if (sessionError) {
+        StartupErrorScreen(
+            modifier = modifier,
+            onRetry = {
+                // Immediately restores the loading screen.
+                isCheckingSession = true
+                sessionError = false
+                // Changing the counter restarts the LaunchedEffect.
+                sessionRetryCount++
+            }
+        )
+        return
+    }
     // Determines which dashboard corresponds to the user's role.
     fun dashboardRoute(role: UserRole): String {
         return when (role) {
@@ -295,7 +300,6 @@ fun TruckFlowApp(
         composable(NavRoutes.LOGIN) {
             LoginScreen(
                 sessionManager = sessionManager,
-
                 // Returns the user to the welcome screen.
                 onNavigateBack = {
                     navController.popBackStack()
@@ -309,7 +313,6 @@ fun TruckFlowApp(
                         popUpTo(navController.graph.id) {
                             inclusive = true
                         }
-
                         launchSingleTop = true
                     }
                 },
