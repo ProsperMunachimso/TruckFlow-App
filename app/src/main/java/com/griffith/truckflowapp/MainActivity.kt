@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -56,6 +57,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import com.griffith.truckflowapp.screens.SettingsScreen
 import androidx.compose.runtime.key
+import com.griffith.truckflowapp.screens.WelcomeScreen
 
 // This class is for starting the application and setting up the main layout.
 // I used a single Activity with Compose Navigation to manage the different screens.
@@ -143,6 +145,7 @@ class MainActivity : ComponentActivity() {
                         ambientLux = ambientLux,
                         onThemeModeChanged = onThemeModeChanged,
                         modifier = Modifier.padding(innerPadding)
+                            .consumeWindowInsets(innerPadding) // Consumes the Scaffold insets to prevent screensfrom applying the system bar padding twice.
                     )
                 }
             }
@@ -226,7 +229,7 @@ fun TruckFlowApp(
     // Opens the user's dashboard if a valid session exists.
     // Otherwise, the application opens the login screen.
     val startDestination = remember {
-        session?.role?.let { dashboardRoute(it) } ?: NavRoutes.LOGIN
+        session?.role?.let { dashboardRoute(it) } ?: NavRoutes.WELCOME
     }
 
     // I use a shared coroutine scope to handle logout from all three dashboards.
@@ -238,7 +241,7 @@ fun TruckFlowApp(
             // Removes the saved session from DataStore.
             sessionManager.clearSession()
             session = null
-            navController.navigate(NavRoutes.LOGIN) {
+            navController.navigate(NavRoutes.WELCOME) {
                 // Clears the navigation back stack so the user cannot return to the dashboard after logging out.
                 popUpTo(navController.graph.id) {
                     inclusive = true
@@ -254,6 +257,23 @@ fun TruckFlowApp(
         startDestination = startDestination,
         modifier = modifier
     ) {
+        // This route displays the welcome screen for unauthenticated users.
+        composable(NavRoutes.WELCOME) {
+            WelcomeScreen(
+                // Opens the login screen for existing users.
+                onNavigateToLogin = {
+                    navController.navigate(NavRoutes.LOGIN) {
+                        launchSingleTop = true
+                    }
+                },
+                // Opens the registration screen when Get Started is selected.
+                onNavigateToRegister = {
+                    navController.navigate(NavRoutes.REGISTER) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
 
         // This route displays the shared appearance settings for all user roles.
         composable(NavRoutes.SETTINGS) {
@@ -280,9 +300,8 @@ fun TruckFlowApp(
                 onLoginSuccess = { role ->
                     navController.navigate(dashboardRoute(role)) {
 
-                        // Removes the login screen from the back stack
-                        // so the user cannot return to it using the back button.
-                        popUpTo(NavRoutes.LOGIN) {
+                        // Removes all previous authentication screens so the user cannot return to them after logging in.
+                        popUpTo(navController.graph.id) {
                             inclusive = true
                         }
 
@@ -292,7 +311,13 @@ fun TruckFlowApp(
 
                 // Opens the registration screen for new users.
                 onNavigateToRegister = {
-                    navController.navigate(NavRoutes.REGISTER)
+                    navController.navigate(NavRoutes.REGISTER) {
+                        // Removes the login screen while keeping the welcome screen.
+                        popUpTo(NavRoutes.WELCOME) {
+                            inclusive = false
+                        }
+                        launchSingleTop = true
+                    }
                 }
             )
         }
@@ -306,18 +331,23 @@ fun TruckFlowApp(
                 onRegisterSuccess = { role ->
                     navController.navigate(dashboardRoute(role)) {
 
-                        // Removes both authentication screens from the back stack.
-                        popUpTo(NavRoutes.LOGIN) {
+                        // Clears the welcome and authentication screens so the user cannot return to them after registration.
+                        popUpTo(navController.graph.id) {
                             inclusive = true
                         }
 
                         launchSingleTop = true
                     }
                 },
-
-                // Returns to the login screen if the user already has an account.
+                // Opens the login screen if the user already has an account.
                 onNavigateToLogin = {
-                    navController.popBackStack()
+                    navController.navigate(NavRoutes.LOGIN) {
+                        // Removes the registration screen while keeping the welcome screen in the back stack.
+                        popUpTo(NavRoutes.WELCOME) {
+                            inclusive = false
+                        }
+                        launchSingleTop = true
+                    }
                 }
             )
         }
@@ -530,7 +560,6 @@ fun TruckFlowApp(
                 userId = currentSession?.userId ?: ""
             )
         }
-
         // This route opens the Add Truck screen.
         // I use popBackStack() to return to the Truck Owner dashboard.
         composable(NavRoutes.ADD_TRUCK) {

@@ -14,6 +14,7 @@ object NavRoutes {
     const val TRACK_SHIPMENT_ARG = "bookingId"
     const val BOOKING_REQUESTS = "booking_requests"
     const val LABOURER_DASHBOARD = "labourer_dashboard"
+    const val WELCOME = "welcome"
     const val LOGIN = "login"
     const val REGISTER = "register"
     // Route used to open the quote submission screen for a specific booking.
