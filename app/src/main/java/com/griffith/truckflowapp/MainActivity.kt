@@ -2,6 +2,7 @@ package com.griffith.truckflowapp
 
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -44,6 +45,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.griffith.truckflowapp.data.Session
+import com.griffith.truckflowapp.data.ThemePreferences
 import com.griffith.truckflowapp.screens.InvoiceDetailsScreen
 import com.griffith.truckflowapp.screens.InvoiceListScreen
 import com.griffith.truckflowapp.screens.MyQuotesScreen
@@ -51,6 +53,8 @@ import com.griffith.truckflowapp.screens.OwnerAssignmentsScreen
 import com.griffith.truckflowapp.screens.SubmitQuoteScreen
 import com.griffith.truckflowapp.screens.ViewQuotesScreen
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import com.griffith.truckflowapp.screens.SettingsScreen
 
 // This class is for starting the application and setting up the main layout.
 // I used a single Activity with Compose Navigation to manage the different screens.
@@ -64,31 +68,54 @@ class MainActivity : ComponentActivity() {
         // I initialise the repositories before loading the UI so all screens can access the Room database through the RepositoryProvider.
         RepositoryProvider.initialize(applicationContext)
 
+        // I use ThemePreferences to retrieve and save the selected appearance.
+        val themePreferences = ThemePreferences(applicationContext)
+
         // This sets up the application's interface using Jetpack Compose.
         setContent {
-            // I keep the selected theme here so it stays the same
-            // when the user navigates between different screens.
-            var themeMode by remember {
-                mutableStateOf(ThemeMode.SYSTEM)
+            // Observes the saved theme preference so the UI updates whenever the user changes their appearance settings.
+            val themeMode by themePreferences.themeMode
+                .collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
+
+            // Stores the latest ambient light reading for the Settings screen.
+            var ambientLux by remember {
+                mutableStateOf<Float?>(null)
             }
+
+            // I use a coroutine scope because DataStore writes are suspend operations.
+            val themeScope = rememberCoroutineScope()
+
+            // Saves the selected theme preference to DataStore.
+            val onThemeModeChanged: (ThemeMode) -> Unit = { selectedMode ->
+                themeScope.launch {
+                    try {
+                        themePreferences.saveThemeMode(selectedMode)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // Informs the user if the preference could not be saved.
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Unable to save theme preference",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+
             // This applies the selected theme throughout TruckFlow.
-            TruckFlowAppTheme(themeMode = themeMode) {
+            TruckFlowAppTheme(
+                themeMode = themeMode,
+                // Receives sensor readings without registering another listener.
+                onAmbientLuxChanged = { lux -> ambientLux = lux }
+            ) {
                 // Scaffold provides the main layout for the application.
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
 
                     TruckFlowApp(
                         themeMode = themeMode,
-                        // I use this function to switch between the four theme modes.
-                        onCycleThemeMode = {
-
-                            // This cycles through System, Light, Dark and Ambient.
-                            themeMode = when (themeMode) {
-                                ThemeMode.SYSTEM -> ThemeMode.LIGHT
-                                ThemeMode.LIGHT -> ThemeMode.DARK
-                                ThemeMode.DARK -> ThemeMode.AUTO_AMBIENT
-                                ThemeMode.AUTO_AMBIENT -> ThemeMode.SYSTEM
-                            }
-                        },
+                        ambientLux = ambientLux,
+                        onThemeModeChanged = onThemeModeChanged,
                         modifier = Modifier.padding(innerPadding)
                     )
                 }
@@ -104,7 +131,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun TruckFlowApp(
     themeMode: ThemeMode,
-    onCycleThemeMode: () -> Unit,
+    ambientLux: Float?,
+    onThemeModeChanged: (ThemeMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
 
@@ -200,6 +228,22 @@ fun TruckFlowApp(
         startDestination = startDestination,
         modifier = modifier
     ) {
+
+        // This route displays the shared appearance settings for all user roles.
+        composable(NavRoutes.SETTINGS) {
+            SettingsScreen(
+                // Passes the currently saved theme preference.
+                themeMode = themeMode,
+                // Provides the latest reading from the ambient light sensor.
+                ambientLux = ambientLux,
+                // Saves the selected theme through ThemePreferences.
+                onThemeModeChanged = onThemeModeChanged,
+                // Returns the user to their respective dashboard.
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
 
         // This route displays the login screen for registered users.
         composable(NavRoutes.LOGIN) {
