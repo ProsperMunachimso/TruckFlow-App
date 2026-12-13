@@ -12,80 +12,130 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 
 // This function reads the device's ambient light sensor.
-// I use it to get the current light level in lux.
+// I use the light reading to support automatic theme switching.
 @Composable
-fun rememberAmbientLightLux(): State<Float?> {
-
-    // This gets the current Android context.
+fun rememberAmbientLightLux(
+    enabled: Boolean = true
+): State<Float?> {
     val context = LocalContext.current
+    // Provides access to the lifecycle of the current Activity.
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     // I use SensorManager to access the device's sensors.
-    val sensorManager = remember {
-        context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+    val sensorManager = remember(context) {
+        context.getSystemService(
+            Context.SENSOR_SERVICE
+        ) as SensorManager
     }
 
-    // This gets the ambient light sensor if the device has one.
-    val lightSensor = remember {
+    // Retrieves the ambient light sensor if the device supports it.
+    val lightSensor = remember(sensorManager) {
         sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT)
     }
 
-    // I use this state to store the latest light reading.
-    // It remains null if no reading is available.
-    val luxState = remember { mutableStateOf<Float?>(null) }
+    // Stores the latest light reading in lux.
+    // Null indicates that no reading is currently available.
+    val luxState = remember {
+        mutableStateOf<Float?>(null)
+    }
 
-    // DisposableEffect manages the sensor listener while this composable is active.
-    DisposableEffect(lightSensor) {
+    // Manages the listener when the theme mode or Activity lifecycle changes.
+    DisposableEffect(
+        sensorManager,
+        lightSensor,
+        enabled,
+        lifecycleOwner
+    ) {
+        // Clears any previous reading when the effect restarts.
+        luxState.value = null
 
-        // This checks whether the device supports the light sensor.
-        if (lightSensor == null) {
-            Log.d("AmbientLight", "No ambient light sensor on this device")
-
-            // I still provide onDispose even when no sensor is available.
-            onDispose {
-                // No listener was registered, so nothing needs to be removed.
+        if (!enabled || lightSensor == null) {
+            if (enabled && lightSensor == null) {
+                Log.d(
+                    "AmbientLight",
+                    "No ambient light sensor on this device"
+                )
             }
+            // No listener is required when automatic mode is disabled or the device does not support the sensor.
+            onDispose { }
 
         } else {
-
-            // I use a listener to receive updates when the light level changes.
+            // Prevents the same listener from being registered multiple times.
+            var isRegistered = false
             val listener = object : SensorEventListener {
 
-                // This function runs whenever the sensor provides a new reading.
+                // Updates the Compose state whenever a new light reading is received.
                 override fun onSensorChanged(event: SensorEvent?) {
-                    if (event != null && event.sensor.type == Sensor.TYPE_LIGHT) {
-
-                        // I store the light reading so the UI can react to changes.
+                    if (
+                        event != null && event.sensor.type == Sensor.TYPE_LIGHT
+                    ) {
                         luxState.value = event.values[0]
-
-                        // This logs the current light level for testing.
                         Log.d("AmbientLight", "Lux: ${event.values[0]}")
                     }
                 }
-
-                // No additional handling is needed when sensor accuracy changes.
-                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
-                    // No action needed.
+                override fun onAccuracyChanged(
+                    sensor: Sensor?,
+                    accuracy: Int
+                ) {
+                    // No additional handling is required.
                 }
             }
 
-            // I register the listener using SENSOR_DELAY_UI to receive updates.
-            sensorManager.registerListener(
-                listener,
-                lightSensor,
-                SensorManager.SENSOR_DELAY_UI
-            )
+            // Registers the listener only if it is not already active.
+            fun registerSensor() {
+                if (!isRegistered) {
+                    isRegistered = sensorManager.registerListener(
+                        listener,
+                        lightSensor,
+                        SensorManager.SENSOR_DELAY_UI
+                    )
+                    Log.d(
+                        "AmbientLight",
+                        "Sensor registered: $isRegistered"
+                    )
+                }
+            }
 
-            // I unregister the listener when the composable leaves the screen.
-            // This prevents unnecessary sensor updates and battery usage.
+            // Stops sensor updates when they are no longer required.
+            fun unregisterSensor() {
+                if (isRegistered) {
+                    sensorManager.unregisterListener(listener)
+                    isRegistered = false
+                    Log.d(
+                        "AmbientLight",
+                        "Sensor unregistered"
+                    )
+                }
+            }
+
+            // I observe the Activity lifecycle to avoid receiving unnecessary sensor updates while the app is in the background.
+            val lifecycleObserver = LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_RESUME -> registerSensor()
+                    Lifecycle.Event.ON_PAUSE -> unregisterSensor()
+                    else -> Unit
+                }
+            }
+
+            lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+            // Registers the sensor immediately if the Activity is already active.
+            if (
+                lifecycleOwner.lifecycle.currentState
+                    .isAtLeast(Lifecycle.State.RESUMED)
+            ) {
+                registerSensor()
+            }
+            // Removes both listeners when the composable leaves the composition or automatic theme switching is disabled.
             onDispose {
-                sensorManager.unregisterListener(listener)
-                Log.d("AmbientLight", "Sensor unregistered")
+                lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
+                unregisterSensor()
             }
         }
     }
-
-    // This returns the light reading for other composables to use.
     return luxState
 }
