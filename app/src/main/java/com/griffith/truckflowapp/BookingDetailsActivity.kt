@@ -28,16 +28,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.griffith.truckflowapp.data.RepositoryProvider
 import com.griffith.truckflowapp.data.SessionManager
+import com.griffith.truckflowapp.data.ThemePreferences
 import com.griffith.truckflowapp.model.BookingStatus
 import com.griffith.truckflowapp.model.RecentBooking
 import com.griffith.truckflowapp.model.UserRole
 import com.griffith.truckflowapp.screens.components.BookingStatusChip
+import com.griffith.truckflowapp.ui.theme.ThemeMode
 import com.griffith.truckflowapp.ui.theme.TruckFlowAppTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 // This class displays the details of a selected booking.
 // I keep it as a separate Activity to demonstrate explicit Intent navigation.
@@ -47,15 +51,33 @@ class BookingDetailsActivity : ComponentActivity() {
         // Ensures the repositories are initialised before accessing Room.
         RepositoryProvider.initialize(applicationContext)
 
+        // I use the same ThemePreferences as MainActivity so this Activity respects the appearance selected by the user in Settings.
+        val themePreferences = ThemePreferences(applicationContext)
+
+        // I use SessionManager to identify the user whose appearance preference should be loaded.
+        val sessionManager = SessionManager(applicationContext)
+
         // Retrieves the booking ID passed through the explicit Intent.
         val bookingId = intent.getStringExtra(EXTRA_BOOKING_ID)
         setContent {
-            TruckFlowAppTheme {
-                // I use SessionManager to retrieve and validate the user's session.
-                val sessionManager = remember {
-                    SessionManager(applicationContext)
-                }
+            // Observes the current session to identify the authenticated user.
+            val currentSession by sessionManager.session.collectAsStateWithLifecycle(initialValue = null)
+            val userId = currentSession?.userId
 
+            // Resets the theme observation whenever the authenticated account changes.
+            val themeMode = key(userId) {
+                // Retrieves the appearance preference associated with the user's ID.
+                val themeModeFlow = remember(userId) {
+                    themePreferences.observeThemeMode(userId)
+                }
+                // Observes the saved preference while the Activity is active.
+                val selectedMode by themeModeFlow.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
+                selectedMode
+            }
+
+            // Applies the individual user's appearance to the booking details.
+            // I reuse the shared theme to support automatic ambient light switching.
+            TruckFlowAppTheme(themeMode = themeMode) {
                 // Stores the current screen state, starting with a loading state.
                 var uiState by remember {
                     mutableStateOf<BookingDetailsUiState>(BookingDetailsUiState.Loading)

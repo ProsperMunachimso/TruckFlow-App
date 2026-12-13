@@ -55,6 +55,7 @@ import com.griffith.truckflowapp.screens.ViewQuotesScreen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import com.griffith.truckflowapp.screens.SettingsScreen
+import androidx.compose.runtime.key
 
 // This class is for starting the application and setting up the main layout.
 // I used a single Activity with Compose Navigation to manage the different screens.
@@ -71,14 +72,32 @@ class MainActivity : ComponentActivity() {
         // I use ThemePreferences to retrieve and save the selected appearance.
         val themePreferences = ThemePreferences(applicationContext)
 
+        // I use SessionManager to identify whose appearance preference should be loaded.
+        val sessionManager = SessionManager(applicationContext)
+
         // This sets up the application's interface using Jetpack Compose.
         setContent {
-            // Observes the saved theme preference so the UI updates whenever the user changes their appearance settings.
-            val themeMode by themePreferences.themeMode
-                .collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
+            // Observes the current session to detect login, logout and account changes.
+            val currentSession by sessionManager.session.collectAsStateWithLifecycle(initialValue = null)
+
+            // Retrieves the ID of the currently authenticated user.
+            val userId = currentSession?.userId
+
+            // I use key to reset the appearance state whenever the active account changes.
+            // This prevents a new user from temporarily inheriting the previous user's theme.
+            val themeMode = key(userId) {
+                // Creates a new preference Flow whenever the user changes.
+                val themeModeFlow = remember(userId) {
+                    themePreferences.observeThemeMode(userId)
+                }
+                // Observes the appearance saved for the current account.
+                val selectedMode by themeModeFlow.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
+                selectedMode
+            }
 
             // Stores the latest ambient light reading for the Settings screen.
-            var ambientLux by remember {
+            var ambientLux by remember(userId)// Resets the settings screen when account changes
+            {
                 mutableStateOf<Float?>(null)
             }
 
@@ -87,18 +106,25 @@ class MainActivity : ComponentActivity() {
 
             // Saves the selected theme preference to DataStore.
             val onThemeModeChanged: (ThemeMode) -> Unit = { selectedMode ->
-                themeScope.launch {
-                    try {
-                        themePreferences.saveThemeMode(selectedMode)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        // Informs the user if the preference could not be saved.
-                        Toast.makeText(
-                            this@MainActivity,
-                            "Unable to save theme preference",
-                            Toast.LENGTH_SHORT
-                        ).show()
+                // Prevents appearance preferences from being saved without a user account.
+                if (!userId.isNullOrBlank()) {
+                    themeScope.launch {
+                        try {
+                            // Saves the preference using the user's unique ID.
+                            themePreferences.saveThemeMode(
+                                userId = userId,
+                                themeMode = selectedMode
+                            )
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            // Informs the user if their appearance could not be saved.
+                            Toast.makeText(
+                                this@MainActivity,
+                                "Unable to save theme preference",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     }
                 }
             }

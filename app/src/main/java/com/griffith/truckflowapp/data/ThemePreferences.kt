@@ -10,6 +10,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.griffith.truckflowapp.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
@@ -22,38 +23,57 @@ preferencesDataStore(name = "theme_preferences")
 class ThemePreferences(context: Context) {
     // Uses the application context to avoid retaining an Activity reference.
     private val appContext = context.applicationContext
-    companion object {
-        // Defines the key used to store the selected theme mode.
-        private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
+
+    // I generate a unique preference key using the user's ID.
+    // This prevents different accounts from sharing the same theme preference.
+    private fun themeModeKey(userId: String): Preferences.Key<String> {
+        return stringPreferencesKey("theme_mode_$userId")
     }
 
-    // I use Flow to observe changes to the saved theme preference.
-    val themeMode: Flow<ThemeMode> = appContext.themeDataStore.data
+    // This function observes the saved appearance of a specific user.
+    fun observeThemeMode(userId: String?): Flow<ThemeMode> {
+        // I use the system appearance when no user is logged in.
+        if (userId.isNullOrBlank()) {
+            return flowOf(ThemeMode.SYSTEM)
+        }
+        // Retrieves the preference key associated with the user's account.
+        val key = themeModeKey(userId)
 
-        // Falls back to default preferences if a storage read error occurs.
-        .catch { exception ->
-            if (exception is IOException) {
-                emit(emptyPreferences())
-            } else {
-                throw exception
+        return appContext.themeDataStore.data
+            // Falls back to default preferences if a storage read error occurs.
+            .catch { exception ->
+                if (exception is IOException) {
+                    emit(emptyPreferences())
+                } else {
+                    throw exception
+                }
             }
-        }
-        .map { preferences ->
-            // Retrieves the stored theme mode.
-            val savedMode = preferences[KEY_THEME_MODE]
+            .map { preferences ->
+                // Retrieves the theme saved for this particular user.
+                val savedMode = preferences[key]
+                // Converts the stored string back to a ThemeMode.
+                // New users default to the system appearance.
+                ThemeMode.entries.find {
+                    it.name == savedMode
+                } ?: ThemeMode.SYSTEM
+            }
+    }
 
-            // Converts the stored string back to a ThemeMode.
-            // System mode is used if no valid preference exists.
-            ThemeMode.entries.find {
-                it.name == savedMode
-            } ?: ThemeMode.SYSTEM
+    // This function saves the selected appearance for a specific user.
+    suspend fun saveThemeMode(
+        userId: String,
+        themeMode: ThemeMode
+    ) {
+        // Prevents preferences from being saved without a valid user ID.
+        require(userId.isNotBlank()) {
+            "User ID cannot be empty."
         }
+        // Retrieves the key belonging to the current user.
+        val key = themeModeKey(userId)
 
-    // Saves the selected theme whenever the user changes their preference.
-    suspend fun saveThemeMode(themeMode: ThemeMode) {
         appContext.themeDataStore.edit { preferences ->
-            // Stores the enum name so it can be retrieved after restarting the app.
-            preferences[KEY_THEME_MODE] = themeMode.name
+            // Stores the selected theme without affecting other user accounts.
+            preferences[key] = themeMode.name
         }
     }
 }
