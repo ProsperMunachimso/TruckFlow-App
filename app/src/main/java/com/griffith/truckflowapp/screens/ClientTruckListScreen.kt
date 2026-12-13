@@ -63,6 +63,7 @@ import java.util.Locale
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 
 // Main client dashboard adapted from the existing TruckFlow React dashboard.
@@ -77,6 +78,7 @@ fun ClientTruckListScreen(
     onNavigateToTrackShipment: (String) -> Unit,
     onNavigateToMyBookings: () -> Unit,
     onNavigateToInvoices: () -> Unit,
+    onNavigateToSettings: () -> Unit,
     onLogout: () -> Unit,
     userName: String,
     userId: String,
@@ -161,6 +163,15 @@ fun ClientTruckListScreen(
 
                 // Displays the logout action in the top-right corner.
                 actions = {
+                    // Opens the shared Settings screen so the client can change their appearance.
+                    IconButton(onClick = onNavigateToSettings) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = "Settings"
+                        )
+                    }
+
+                    // Clears the client's session and returns them to the login screen.
                     IconButton(onClick = onLogout) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ExitToApp,
@@ -480,6 +491,7 @@ private fun ClientTruckListScreenPreview() {
             onNavigateToTrackShipment = {},
             onNavigateToMyBookings = {},
             onNavigateToInvoices = {},
+            onNavigateToSettings = {},
             onLogout = {},
             userName = "",
             userId = ""

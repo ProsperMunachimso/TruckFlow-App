@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,6 +34,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LabourerDashboardScreen(
+    onNavigateToSettings: () -> Unit,
     onLogout: () -> Unit,
     userId: String,
     modifier: Modifier = Modifier
@@ -152,8 +154,16 @@ fun LabourerDashboardScreen(
             TopAppBar(
                 title = { Text("Labourer Dashboard") },
 
-                // Displays the logout action in the top-right corner.
+                // Displays the settings and logout actions in the top-right corner.
                 actions = {
+                    // Opens the shared appearance settings for the labourer.
+                    IconButton(onClick = onNavigateToSettings) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = "Settings"
+                        )
+                    }
+                    // Clears the labourer's session and returns them to the login screen.
                     IconButton(onClick = onLogout) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ExitToApp,

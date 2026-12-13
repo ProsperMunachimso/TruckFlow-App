@@ -1,4 +1,3 @@
-
 package com.griffith.truckflowapp.screens
 
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +60,7 @@ import java.util.Locale
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.filled.Settings
 import java.util.Calendar
 
 // This function displays the Truck Owner dashboard.
@@ -75,6 +75,7 @@ fun TruckOwnerDashboardScreen(
     onNavigateToMyQuotes: () -> Unit,
     onNavigateToInvoices: () -> Unit,
     onNavigateToAssignments: () -> Unit,
+    onNavigateToSettings: () -> Unit,
     onLogout: () -> Unit,
     userName: String,
     userId: String,
@@ -112,7 +113,7 @@ fun TruckOwnerDashboardScreen(
 
     // I calculate the owner's dashboard metrics using fleet, booking and financial data.
     // The metrics are recalculated whenever any of these values change.
-    val metrics = remember(trucks, bookings, monthlyRevenueCents, outstandingCents) {
+    val metrics = remember(trucks, bookings, monthlyRevenueCents, outstandingCents, userId) {
         OwnerMetrics(
             // Counts all trucks stored in the database.
             myTrucks = trucks.size,
@@ -122,10 +123,9 @@ fun TruckOwnerDashboardScreen(
                 it.status == BookingStatus.PENDING
             },
 
-            // Counts confirmed bookings and shipments in transit.
+            // Counts active bookings assigned to the logged-in truck owner.
             activeBookings = bookings.count {
-                it.status == BookingStatus.CONFIRMED ||
-                        it.status == BookingStatus.IN_TRANSIT
+                it.assignedOwnerId == userId && (it.status == BookingStatus.CONFIRMED || it.status == BookingStatus.IN_TRANSIT)
             },
             // Converts the monthly payments received from cents to euros.
             monthlyRevenue = monthlyRevenueCents / 100.0,
@@ -157,8 +157,17 @@ fun TruckOwnerDashboardScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Truck Owner") },
-                // Displays the logout action in the top-right corner.
+                // Displays the settings and logout actions in the top-right corner.
                 actions = {
+                    // Allows the truck owner to access the application's appearance settings.
+                    IconButton(onClick = onNavigateToSettings) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = "Settings"
+                        )
+                    }
+
+                    // Clears the owner's session and returns them to the login screen.
                     IconButton(onClick = onLogout) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ExitToApp,
@@ -171,7 +180,8 @@ fun TruckOwnerDashboardScreen(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary
+                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
+                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary
                 )
             )
         }
@@ -510,6 +520,7 @@ private fun TruckOwnerDashboardPreview() {
             onNavigateToMyQuotes = {},
             onNavigateToInvoices = {},
             onNavigateToAssignments = {},
+            onNavigateToSettings = {},
             onLogout = {},
             userName = "",
             userId = ""

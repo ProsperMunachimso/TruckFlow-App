@@ -318,6 +318,12 @@ fun TruckFlowApp(
                 onNavigateToInvoices = {
                     navController.navigate(NavRoutes.INVOICE_LIST)
                 },
+                // Opens the application's appearance settings from the client dashboard.
+                onNavigateToSettings = {
+                    navController.navigate(NavRoutes.SETTINGS) {
+                        launchSingleTop = true
+                    }
+                },
                 // Clears the session and returns the client to the login screen.
                 onLogout = performLogout,
                 // I capitalise the first letter of each word in the user's name.
@@ -477,6 +483,12 @@ fun TruckFlowApp(
                 // Opens the owner's assigned bookings and shipment management screen.
                 onNavigateToAssignments = {
                     navController.navigate(NavRoutes.OWNER_ASSIGNMENTS)
+                },
+                // Allows the truck owner to access the shared appearance settings.
+                onNavigateToSettings = {
+                    navController.navigate(NavRoutes.SETTINGS) {
+                        launchSingleTop = true
+                    }
                 },
                 // Clears the session and returns the client to the login screen.
                 onLogout = performLogout,
@@ -657,9 +669,12 @@ fun TruckFlowApp(
         // I use popBackStack() to return to the Truck Owner dashboard.
         composable(NavRoutes.LABOURER_DASHBOARD) {
             LabourerDashboardScreen(
-//                onNavigateBack = {
-//                    navController.popBackStack() // This takes the user back to the previous screen.
-//                },
+                // Opens the shared Settings screen from the labourer dashboard.
+                onNavigateToSettings = {
+                    navController.navigate(NavRoutes.SETTINGS) {
+                        launchSingleTop = true
+                    }
+                },
                 // Clears the session and returns the labourer to the login screen.
                 onLogout = performLogout,
                 // Passes the authenticated labourer's ID to manage their own jobs.
